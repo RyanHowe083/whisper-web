@@ -61,6 +61,12 @@ export interface WhisperCreateRequest {
   message: string;
 }
 
+export interface PostCreateRequest {
+  title: string;
+  content: string;
+  mediaUrl?: string;
+}
+
 export interface HealthResponse {
   status: string;
 }
