@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { FanInboxItemResponse } from "@/lib/types/api";
 import StatusBadge from "@/components/StatusBadge";
 import TimeDisplay from "@/components/TimeDisplay";
@@ -25,6 +26,22 @@ export default function FanInboxItem({ item }: FanInboxItemProps) {
       }}
       onClick={() => setExpanded(!expanded)}
     >
+      {item.creatorDisplayName && (
+        <Link
+          href={`/c/${encodeURIComponent(item.creatorId)}`}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            display: "inline-block",
+            fontSize: "var(--font-xs)",
+            fontWeight: 600,
+            color: "var(--color-primary)",
+            textDecoration: "none",
+            marginBottom: "var(--space-xs)",
+          }}
+        >
+          {item.creatorDisplayName}
+        </Link>
+      )}
       <div
         style={{
           display: "flex",
@@ -153,3 +170,4 @@ export default function FanInboxItem({ item }: FanInboxItemProps) {
     </div>
   );
 }
+

@@ -15,6 +15,7 @@ export interface WhisperResponse {
 export interface FanInboxItemResponse {
   whisperId: string;
   creatorId: string;
+  creatorDisplayName: string | null;
   postId: string;
   status: string;
   message: string;

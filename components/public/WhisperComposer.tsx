@@ -23,8 +23,9 @@ export default function WhisperComposer({ creatorId, postId }: WhisperComposerPr
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
+  const MAX_LENGTH = 500;
   const needsIdentity = process.env.NODE_ENV === "development" && !getDevIdentity().userId;
-  const canSubmit = message.trim().length > 0 && !submitting && !sent;
+  const canSubmit = message.trim().length > 0 && message.length <= MAX_LENGTH && !submitting && !sent;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -115,8 +116,11 @@ export default function WhisperComposer({ creatorId, postId }: WhisperComposerPr
         onChange={(e) => setMessage(e.target.value)}
         rows={4}
         placeholder="Write your whisper..."
-        style={{ width: "100%", padding: "var(--space-sm) var(--space-md)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", fontSize: "var(--font-md)", lineHeight: "var(--line-normal)", resize: "vertical", marginBottom: "var(--space-lg)" }}
+        style={{ width: "100%", padding: "var(--space-sm) var(--space-md)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", fontSize: "var(--font-md)", lineHeight: "var(--line-normal)", resize: "vertical", marginBottom: "var(--space-xs)" }}
       />
+      <div style={{ textAlign: "right", fontSize: "var(--font-xs)", marginBottom: "var(--space-lg)", color: message.length > MAX_LENGTH ? "#dc2626" : message.length > 450 ? "#d97706" : "var(--color-text-faint)" }}>
+        {message.length}/{MAX_LENGTH}
+      </div>
 
       <button
         onClick={handleSubmit}
@@ -128,3 +132,4 @@ export default function WhisperComposer({ creatorId, postId }: WhisperComposerPr
     </div>
   );
 }
+

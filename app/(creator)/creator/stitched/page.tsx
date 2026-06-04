@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback } from "react";
 import type { StitchResponse } from "@/lib/types/api";
 import { apiClient, ApiError } from "@/lib/api/client";
-import { getDevIdentity } from "@/lib/identity/dev-identity";
 import StitchedItem from "@/components/public/StitchedItem";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
@@ -13,36 +12,15 @@ export default function CreatorStitchedPage() {
   const [stitches, setStitches] = useState<StitchResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [creatorId, setCreatorId] = useState<string | null>(null);
-  const [identityResolved, setIdentityResolved] = useState(false);
 
-  useEffect(() => {
-    const identity = getDevIdentity();
-    setCreatorId(identity.creatorId);
-    setIdentityResolved(true);
-  }, []);
-
-  const fetchStitches = useCallback(async (id: string) => {
+  const fetchStitches = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiClient.get<StitchResponse[]>(
-        `/api/stitches?creatorId=${encodeURIComponent(id)}`
-      );
+      const data = await apiClient.get<StitchResponse[]>("/api/creator/stitches");
       setStitches(data);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) {
-        try {
-          const all = await apiClient.get<StitchResponse[]>("/api/stitches");
-          setStitches(all.filter((s) => s.creatorId === id));
-        } catch (fallback) {
-          if (fallback instanceof ApiError) {
-            setError(fallback.message);
-          } else {
-            setError("Failed to load stitched answers.");
-          }
-        }
-      } else if (err instanceof ApiError) {
+      if (err instanceof ApiError) {
         setError(err.message);
       } else {
         setError("Failed to load stitched answers.");
@@ -53,13 +31,8 @@ export default function CreatorStitchedPage() {
   }, []);
 
   useEffect(() => {
-    if (!identityResolved) return;
-    if (creatorId) {
-      fetchStitches(creatorId);
-    } else {
-      setLoading(false);
-    }
-  }, [identityResolved, creatorId, fetchStitches]);
+    fetchStitches();
+  }, [fetchStitches]);
 
   if (loading) return <LoadingSpinner />;
 
@@ -85,32 +58,13 @@ export default function CreatorStitchedPage() {
         Public answers you&apos;ve published. Fan identity is never shown.
       </p>
 
-      {!creatorId && (
-        <div
-          style={{
-            padding: "var(--space-lg)",
-            background: "var(--color-warn-light)",
-            border: "1px solid var(--color-warn-border)",
-            borderRadius: "var(--radius-lg)",
-            fontSize: "var(--font-md)",
-            color: "var(--color-warn)",
-            marginBottom: "var(--space-lg)",
-          }}
-        >
-          Set a Creator ID via the 🔧 Dev ID panel to view your stitches.
-        </div>
-      )}
-
       {error && (
         <div style={{ marginBottom: "var(--space-lg)" }}>
-          <ErrorBanner
-            message={error}
-            onRetry={() => creatorId && fetchStitches(creatorId)}
-          />
+          <ErrorBanner message={error} onRetry={fetchStitches} />
         </div>
       )}
 
-      {creatorId && stitches.length === 0 && !error && (
+      {stitches.length === 0 && !error && (
         <EmptyState message="No stitched answers yet. Stitch a whisper from your inbox to create one." />
       )}
 

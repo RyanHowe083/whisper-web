@@ -10,6 +10,8 @@ const NAV_ITEMS = [
   { href: "/creator/stitched", label: "Creator Stitched" },
   { href: "/creator/profile", label: "Creator Profile" },
   { href: "/api-health", label: "API Health" },
+  { href: "/login", label: "Sign In" },
+  { href: "/register", label: "Register" },
 ];
 
 export default function AppHeader() {
