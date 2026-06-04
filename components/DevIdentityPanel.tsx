@@ -8,6 +8,8 @@ import {
   clearDevIdentity,
 } from "@/lib/identity/dev-identity";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
+import { apiClient, ApiError } from "@/lib/api/client";
+import type { DemoContextResponse } from "@/lib/types/api";
 
 function subscribeStorage(callback: () => void): () => void {
   window.addEventListener("storage", callback);
@@ -56,6 +58,8 @@ export default function DevIdentityPanel() {
   const [visible, setVisible] = useState(false);
   const [userId, setUserId] = useState(identity.userId ?? "");
   const [creatorId, setCreatorId] = useState(identity.creatorId ?? "");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   if (process.env.NODE_ENV !== "development") {
     return null;
@@ -69,6 +73,27 @@ export default function DevIdentityPanel() {
       setDevCreatorId(creatorId.trim());
     }
     window.dispatchEvent(new Event("storage"));
+  };
+
+  const handleLoadDemo = async () => {
+    setLoadError(null);
+    setLoading(true);
+    try {
+      const ctx = await apiClient.get<DemoContextResponse>("/api/dev/demo-context");
+      setDevUserId(ctx.userId);
+      setDevCreatorId(ctx.creatorId);
+      setUserId(ctx.userId);
+      setCreatorId(ctx.creatorId);
+      window.dispatchEvent(new Event("storage"));
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setLoadError(err.message);
+      } else {
+        setLoadError("Backend unreachable");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleClear = () => {
@@ -135,6 +160,31 @@ export default function DevIdentityPanel() {
           >
             ⚠ Dev Only — Identity Headers
           </div>
+          <button
+            onClick={handleLoadDemo}
+            disabled={loading}
+            style={{
+              ...panelButtonStyle,
+              width: "100%",
+              marginBottom: "var(--space-md)",
+              background: "#1d4ed8",
+              color: "#fff",
+              opacity: loading ? 0.6 : 1,
+            }}
+          >
+            {loading ? "Loading…" : "⚡ Load Demo Identity"}
+          </button>
+          {loadError && (
+            <div
+              style={{
+                fontSize: "var(--font-xs)",
+                color: "#dc2626",
+                marginBottom: "var(--space-md)",
+              }}
+            >
+              {loadError}
+            </div>
+          )}
           <div style={{ marginBottom: "var(--space-md)" }}>
             <label style={labelStyle}>X-User-Id</label>
             <input

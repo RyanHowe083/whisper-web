@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { href: "/creator/inbox", label: "Creator Inbox" },
   { href: "/creator/posts", label: "Creator Posts" },
   { href: "/creator/stitched", label: "Creator Stitched" },
+  { href: "/creator/profile", label: "Creator Profile" },
   { href: "/api-health", label: "API Health" },
 ];
 

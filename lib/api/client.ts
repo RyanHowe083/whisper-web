@@ -1,23 +1,19 @@
 import { getDevIdentity } from "@/lib/identity/dev-identity";
+import { getAuthState } from "@/lib/identity/auth";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 
-function getDevHeaders(): Record<string, string> {
-  if (process.env.NODE_ENV !== "development") {
-    return {};
-  }
-
-  const identity = getDevIdentity();
+function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
-
-  if (identity.userId) {
-    headers["X-User-Id"] = identity.userId;
+  const { token } = getAuthState();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
   }
-
-  if (identity.creatorId) {
-    headers["X-Creator-Id"] = identity.creatorId;
+  if (process.env.NODE_ENV === "development") {
+    const identity = getDevIdentity();
+    if (identity.userId) headers["X-User-Id"] = identity.userId;
+    if (identity.creatorId) headers["X-Creator-Id"] = identity.creatorId;
   }
-
   return headers;
 }
 
@@ -29,7 +25,7 @@ async function request<T>(
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    ...getDevHeaders(),
+    ...getAuthHeaders(),
     ...(options.headers as Record<string, string>),
   };
 
@@ -82,6 +78,13 @@ export const apiClient = {
 
   delete<T>(path: string): Promise<T> {
     return request<T>(path, { method: "DELETE" });
+  },
+
+  patch<T>(path: string, body?: unknown): Promise<T> {
+    return request<T>(path, {
+      method: "PATCH",
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
   },
 };
 

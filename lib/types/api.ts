@@ -2,6 +2,7 @@ export interface WhisperResponse {
   id: string;
   creatorId: string;
   postId: string;
+  fanIdentityId: string | null;
   message: string;
   status: string;
   replyMessage: string | null;
@@ -65,6 +66,25 @@ export interface PostCreateRequest {
   title: string;
   content: string;
   mediaUrl?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  userId: string;
+  role: string;
+}
+
+export interface FanIdentityResponse {
+  id: string;
+  userId: string;
+  creatorId: string;
+  mode: string;
+}
+
+export interface DemoContextResponse {
+  creatorId: string;
+  userId: string;
+  postId: string;
 }
 
 export interface HealthResponse {

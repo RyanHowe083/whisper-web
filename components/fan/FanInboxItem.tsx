@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { FanInboxItemResponse } from "@/lib/types/api";
 import StatusBadge from "@/components/StatusBadge";
 import TimeDisplay from "@/components/TimeDisplay";
@@ -7,6 +10,7 @@ interface FanInboxItemProps {
 }
 
 export default function FanInboxItem({ item }: FanInboxItemProps) {
+  const [expanded, setExpanded] = useState(false);
   const preview =
     item.message.length > 100
       ? item.message.slice(0, 100) + "…"
@@ -17,7 +21,9 @@ export default function FanInboxItem({ item }: FanInboxItemProps) {
       style={{
         padding: "var(--space-lg)",
         borderBottom: "1px solid var(--color-border-light)",
+        cursor: "pointer",
       }}
+      onClick={() => setExpanded(!expanded)}
     >
       <div
         style={{
@@ -28,7 +34,17 @@ export default function FanInboxItem({ item }: FanInboxItemProps) {
         }}
       >
         <StatusBadge status={item.status} />
-        <TimeDisplay iso={item.createdAt} />
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--space-sm)",
+        }}>
+          <TimeDisplay iso={item.createdAt} />
+          <span style={{
+            fontSize: "var(--font-xs)",
+            color: "var(--color-text-faint)",
+          }}>{expanded ? "▲" : "▼"}</span>
+        </div>
       </div>
 
       <p
@@ -37,77 +53,103 @@ export default function FanInboxItem({ item }: FanInboxItemProps) {
           color: "var(--color-text-secondary)",
           margin: 0,
           lineHeight: "var(--line-normal)",
-          marginBottom: "var(--space-md)",
+          marginBottom: expanded ? "var(--space-md)" : 0,
         }}
       >
-        {preview}
+        {expanded ? item.message : preview}
       </p>
 
-      {item.replyMessage && (
-        <div
-          style={{
-            padding: "var(--space-md)",
-            background: "var(--color-success-light)",
-            border: "1px solid var(--color-success-border)",
-            borderRadius: "var(--radius-md)",
-            marginBottom: "var(--space-sm)",
-          }}
-        >
-          <div
-            style={{
-              fontSize: "var(--font-xs)",
-              fontWeight: 600,
-              color: "var(--color-success)",
-              textTransform: "uppercase",
-              letterSpacing: "0.5px",
-              marginBottom: "var(--space-xs)",
-            }}
-          >
-            Creator Reply
-          </div>
-          <p
-            style={{
-              fontSize: "var(--font-base)",
-              color: "var(--color-text)",
+      {expanded && (
+        <div style={{
+          marginTop: "var(--space-md)",
+        }}>
+          {item.creatorReaction && (
+            <div
+              style={{
+                fontSize: "var(--font-sm)",
+                color: "var(--color-warn)",
+                marginBottom: "var(--space-sm)",
+                padding: "var(--space-sm) var(--space-md)",
+                background: "var(--color-warn-light)",
+                borderRadius: "var(--radius-md)",
+              }}
+            >
+              ✦ Creator reacted: {item.creatorReaction}
+              {item.reactedAt && <span style={{
+                marginLeft: "var(--space-sm)",
+                fontWeight: 400,
+              }}><TimeDisplay iso={item.reactedAt} /></span>}
+            </div>
+          )}
+
+          {item.replyMessage && (
+            <div
+              style={{
+                padding: "var(--space-md)",
+                background: "var(--color-success-light)",
+                border: "1px solid var(--color-success-border)",
+                borderRadius: "var(--radius-md)",
+                marginBottom: "var(--space-sm)",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: "var(--font-xs)",
+                  fontWeight: 600,
+                  color: "var(--color-success)",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  marginBottom: "var(--space-xs)",
+                }}
+              >
+                Creator Reply
+              </div>
+              <p
+                style={{
+                  fontSize: "var(--font-base)",
+                  color: "var(--color-text)",
+                  margin: 0,
+                  lineHeight: "var(--line-normal)",
+                }}
+              >
+                {item.replyMessage}
+              </p>
+              {item.repliedAt && <div style={{
+                marginTop: "var(--space-sm)",
+              }}><TimeDisplay iso={item.repliedAt} /></div>}
+            </div>
+          )}
+
+          {item.stitchId && (
+            <a
+              href={`/c/${encodeURIComponent(item.creatorId)}/stitched`}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                display: "inline-block",
+                fontSize: "var(--font-sm)",
+                color: "var(--color-primary)",
+                fontWeight: 600,
+                textDecoration: "none",
+                padding: "var(--space-xs) var(--space-md)",
+                background: "var(--color-primary-light)",
+                borderRadius: "var(--radius-sm)",
+              }}
+            >
+              View Stitched Answer →
+            </a>
+          )}
+
+          {!item.replyMessage && !item.stitchId && !item.creatorReaction && (
+            <p style={{
+              fontSize: "var(--font-sm)",
+              color: "var(--color-text-faint)",
               margin: 0,
-              lineHeight: "var(--line-normal)",
-            }}
-          >
-            {item.replyMessage}
-          </p>
+            }}>
+              Waiting for creator response.
+            </p>
+          )}
         </div>
-      )}
-
-      {item.creatorReaction && (
-        <div
-          style={{
-            fontSize: "var(--font-sm)",
-            color: "var(--color-warn)",
-            marginBottom: "var(--space-sm)",
-          }}
-        >
-          ✦ Creator reacted: {item.creatorReaction}
-        </div>
-      )}
-
-      {item.stitchId && (
-        <a
-          href={`/c/${encodeURIComponent(item.creatorId)}/stitched`}
-          style={{
-            display: "inline-block",
-            fontSize: "var(--font-sm)",
-            color: "var(--color-primary)",
-            fontWeight: 600,
-            textDecoration: "none",
-            padding: "var(--space-xs) var(--space-md)",
-            background: "var(--color-primary-light)",
-            borderRadius: "var(--radius-sm)",
-          }}
-        >
-          View Stitched Answer →
-        </a>
       )}
     </div>
   );
 }
-
