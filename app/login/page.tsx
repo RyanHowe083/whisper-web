@@ -21,7 +21,7 @@ export default function LoginPage() {
     try {
       const res = await apiClient.post<AuthResponse>("/api/auth/login", { email, password });
       setAuthState(res.token, res.userId);
-      router.push("/inbox");
+      router.push("/home");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Login failed.");
     } finally {
@@ -30,26 +30,38 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ maxWidth: 400, margin: "var(--space-3xl) auto", padding: "0 var(--space-lg)" }}>
-      <h1 style={{ fontSize: "var(--font-2xl)", fontWeight: 700, marginBottom: "var(--space-xl)" }}>Sign In</h1>
-      {error && <div style={{ padding: "var(--space-md)", background: "#fee2e2", borderRadius: "var(--radius-md)", color: "#dc2626", marginBottom: "var(--space-lg)", fontSize: "var(--font-base)" }}>{error}</div>}
-      <form onSubmit={handleSubmit}>
-        <div style={{ marginBottom: "var(--space-md)" }}>
-          <label style={{ display: "block", fontSize: "var(--font-sm)", fontWeight: 600, marginBottom: "var(--space-xs)" }}>Email</label>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required style={{ width: "100%", padding: "var(--space-sm)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", fontSize: "var(--font-base)" }} />
+    <div style={{ minHeight: "calc(100vh - var(--nav-height))", display: "flex", alignItems: "center", justifyContent: "center", padding: "40px 24px" }}>
+      <div style={{ width: "100%", maxWidth: 400 }}>
+        <div style={{ textAlign: "center" as const, marginBottom: 32 }}>
+          <div style={{ fontSize: 32, fontWeight: 900, color: "var(--purple)", letterSpacing: "-.05em", marginBottom: 8 }}>whisper</div>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 6 }}>Sign In</h1>
+          <p style={{ fontSize: 14, color: "var(--muted)" }}>Welcome back.</p>
         </div>
-        <div style={{ marginBottom: "var(--space-xl)" }}>
-          <label style={{ display: "block", fontSize: "var(--font-sm)", fontWeight: 600, marginBottom: "var(--space-xs)" }}>Password</label>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required style={{ width: "100%", padding: "var(--space-sm)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", fontSize: "var(--font-base)" }} />
-        </div>
-        <button type="submit" disabled={loading} style={{ width: "100%", padding: "var(--space-sm)", background: "var(--color-primary)", color: "#fff", border: "none", borderRadius: "var(--radius-md)", fontSize: "var(--font-base)", fontWeight: 600, cursor: loading ? "not-allowed" : "pointer" }}>
-          {loading ? "Signing in…" : "Sign In"}
-        </button>
-      </form>
-      <p style={{ marginTop: "var(--space-lg)", fontSize: "var(--font-sm)", color: "var(--color-text-muted)", textAlign: "center" }}>
-        No account? <Link href="/register" style={{ color: "var(--color-primary)" }}>Register</Link>
-      </p>
+        {error && (
+          <div style={{ padding: "12px 16px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius)", color: "var(--danger)", fontSize: 14, marginBottom: 20 }}>
+            {error}
+          </div>
+        )}
+        <form onSubmit={handleSubmit} className="card-surface" style={{ padding: "28px 24px", display: "flex", flexDirection: "column" as const, gap: 16 }}>
+          <div>
+            <label className="field-label">Email</label>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="field-input" placeholder="you@example.com" />
+          </div>
+          <div>
+            <label className="field-label">Password</label>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="field-input" placeholder="••••••••" />
+          </div>
+          <button type="submit" disabled={loading} className="btn btn-primary btn-full" style={{ marginTop: 4 }}>
+            {loading ? "Signing in…" : "Sign In"}
+          </button>
+        </form>
+        <p style={{ marginTop: 20, fontSize: 14, color: "var(--muted)", textAlign: "center" as const }}>
+          No account? <Link href="/register" style={{ color: "var(--purple)", fontWeight: 600 }}>Register</Link>
+        </p>
+      </div>
     </div>
   );
 }
+
+
 

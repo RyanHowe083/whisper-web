@@ -155,3 +155,38 @@ export interface CircleMemberResponse {
   joinedAt: string;
 }
 
+export interface LiveSessionResponse {
+  id: string;
+  creatorId: string;
+  title: string;
+  description: string | null;
+  externalStreamUrl: string | null;
+  status: string;
+  whisperCount: number;
+  createdAt: string;
+  startedAt: string | null;
+  endedAt: string | null;
+}
+
+export interface LiveWhisperResponse {
+  id: string;
+  liveSessionId: string;
+  message: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface ClipResponse {
+  id: string;
+  sourceCreatorId: string;
+  createdByClipperId: string;
+  sourceLiveSessionId: string | null;
+  title: string;
+  caption: string | null;
+  status: string;
+  videoUrl: string | null;
+  thumbnailUrl: string | null;
+  createdAt: string;
+  publishedAt: string | null;
+}
+

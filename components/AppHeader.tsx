@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
+import { getAuthState, clearAuthState } from "@/lib/identity/auth";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
 
 function subscribe(cb: () => void) {
@@ -18,12 +19,23 @@ function getSnap(): DevIdentity {
 }
 function getServerSnap(): DevIdentity { return cachedId; }
 
+const NAV_LINK = (active: boolean) => ({
+  fontSize: 14, fontWeight: active ? 700 : 500,
+  color: active ? "var(--purple)" : "var(--slate)",
+  padding: "6px 11px", borderRadius: "var(--radius-pill)",
+  background: active ? "var(--soft-lavender)" : "transparent",
+  transition: "all var(--fast)", textDecoration: "none", whiteSpace: "nowrap" as const,
+});
+
 export default function AppHeader() {
   const pathname = usePathname();
   const identity = useSyncExternalStore(subscribe, getSnap, getServerSnap);
+  const { token } = getAuthState();
 
   const isStudio = pathname.startsWith("/creator");
+  const isHost = pathname.startsWith("/host");
   const homeHref = identity.userId ? "/home" : "/";
+  const isAuthenticated = !!(token || identity.userId);
 
   return (
     <header style={{
@@ -36,11 +48,11 @@ export default function AppHeader() {
           whisper
         </Link>
 
-        {isStudio ? (
+        {(isStudio || isHost) ? (
           <>
             <span style={{ width: 1, height: 16, background: "var(--border)", margin: "0 4px", flexShrink: 0 }} />
             <span style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase" as const, letterSpacing: ".08em", flexShrink: 0 }}>
-              Studio
+              {isHost ? "Host" : "Studio"}
             </span>
             <div style={{ flex: 1 }} />
             <Link href={homeHref} style={{ fontSize: 13, fontWeight: 500, color: "var(--slate)", textDecoration: "none", padding: "5px 10px", borderRadius: "var(--radius-pill)", transition: "all var(--fast)", flexShrink: 0 }}>
@@ -50,44 +62,33 @@ export default function AppHeader() {
         ) : (
           <>
             <nav style={{ display: "flex", alignItems: "center", gap: 2, flex: 1 }}>
-              <Link href={homeHref} style={{
-                fontSize: 14, fontWeight: pathname === "/" || pathname === "/home" ? 700 : 500,
-                color: pathname === "/" || pathname === "/home" ? "var(--purple)" : "var(--slate)",
-                padding: "6px 11px", borderRadius: "var(--radius-pill)",
-                background: pathname === "/" || pathname === "/home" ? "var(--soft-lavender)" : "transparent",
-                transition: "all var(--fast)", textDecoration: "none", whiteSpace: "nowrap" as const,
-              }}>
-                Home
-              </Link>
-              <Link href="/inbox" style={{
-                fontSize: 14, fontWeight: pathname === "/inbox" ? 700 : 500,
-                color: pathname === "/inbox" ? "var(--purple)" : "var(--slate)",
-                padding: "6px 11px", borderRadius: "var(--radius-pill)",
-                background: pathname === "/inbox" ? "var(--soft-lavender)" : "transparent",
-                transition: "all var(--fast)", textDecoration: "none", whiteSpace: "nowrap" as const,
-              }}>
-                My Inbox
-              </Link>
-              <Link href="/search" style={{
-                fontSize: 14, fontWeight: pathname === "/search" ? 700 : 500,
-                color: pathname === "/search" ? "var(--purple)" : "var(--slate)",
-                padding: "6px 11px", borderRadius: "var(--radius-pill)",
-                background: pathname === "/search" ? "var(--soft-lavender)" : "transparent",
-                transition: "all var(--fast)", textDecoration: "none", whiteSpace: "nowrap" as const,
-              }}>
-                Find Creators
-              </Link>
+              <Link href={homeHref} style={NAV_LINK(pathname === "/" || pathname === "/home")}>Home</Link>
+              <Link href="/inbox" style={NAV_LINK(pathname === "/inbox")}>My Inbox</Link>
+              <Link href="/search" style={NAV_LINK(pathname.startsWith("/search"))}>Find Creators</Link>
             </nav>
-            <Link href="/creator" style={{
-              display: "inline-flex", alignItems: "center", gap: 6,
-              fontSize: 13, fontWeight: 600, color: "var(--slate)",
-              padding: "6px 14px", borderRadius: "var(--radius-pill)",
-              border: "1.5px solid var(--border)", background: "var(--surface)",
-              textDecoration: "none", transition: "all var(--fast)", flexShrink: 0,
-              boxShadow: "var(--shadow-sm)",
-            }}>
-              Creator Studio
-            </Link>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <Link href="/creator" style={{
+                display: "inline-flex", alignItems: "center", gap: 6,
+                fontSize: 13, fontWeight: 600, color: "var(--slate)",
+                padding: "6px 14px", borderRadius: "var(--radius-pill)",
+                border: "1.5px solid var(--border)", background: "var(--surface)",
+                textDecoration: "none", transition: "all var(--fast)", flexShrink: 0,
+                boxShadow: "var(--shadow-sm)",
+              }}>
+                Creator Studio
+              </Link>
+              {!isAuthenticated ? (
+                <>
+                  <Link href="/login" style={{ fontSize: 13, fontWeight: 600, color: "var(--slate)", padding: "6px 12px", borderRadius: "var(--radius-pill)", textDecoration: "none" }}>Sign In</Link>
+                  <Link href="/register" className="btn btn-primary btn-sm" style={{ fontSize: 13 }}>Join</Link>
+                </>
+              ) : (
+                <button onClick={() => { clearAuthState(); window.dispatchEvent(new Event("storage")); window.location.href = "/"; }}
+                  style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", background: "none", border: "none", cursor: "pointer", padding: "6px 10px", borderRadius: "var(--radius-pill)" }}>
+                  Sign Out
+                </button>
+              )}
+            </div>
           </>
         )}
 
