@@ -44,31 +44,31 @@ export default function ReactionPicker({ whisper, onUpdated }: ReactionPickerPro
   if (!canReact) return null;
 
   return (
-    <div style={{ marginTop: "var(--space-lg)" }}>
-      <div style={{ fontSize: "var(--font-xs)", fontWeight: 600, color: "var(--color-text-muted)", marginBottom: "var(--space-sm)", textTransform: "uppercase" }}>
-        React
-      </div>
-      <div style={{ display: "flex", gap: "var(--space-sm)", flexWrap: "wrap" }}>
+    <div>
+      <div className="label-micro" style={{ marginBottom: 8 }}>React</div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" as const }}>
         {REACTIONS.map((r) => (
           <button
             key={r}
             onClick={() => handleReact(r)}
             disabled={loading}
             style={{
-              padding: "var(--space-xs) var(--space-md)",
-              border: whisper.creatorReaction === r ? "2px solid var(--color-primary)" : "1px solid var(--color-border)",
-              borderRadius: "var(--radius-md)",
-              background: whisper.creatorReaction === r ? "var(--color-primary-light)" : "var(--color-surface)",
+              padding: "6px 12px",
+              border: whisper.creatorReaction === r ? "2px solid var(--purple)" : "1.5px solid var(--border)",
+              borderRadius: "var(--radius)",
+              background: whisper.creatorReaction === r ? "var(--soft-lavender)" : "var(--surface)",
               cursor: loading ? "not-allowed" : "pointer",
-              fontSize: "var(--font-base)",
-              fontWeight: whisper.creatorReaction === r ? 700 : 400,
+              fontSize: 13,
+              fontWeight: whisper.creatorReaction === r ? 700 : 500,
+              color: whisper.creatorReaction === r ? "var(--purple)" : "var(--slate)",
+              transition: "all var(--fast)",
             }}
           >
             {REACTION_EMOJI[r]} {r}
           </button>
         ))}
       </div>
-      {error && <div style={{ marginTop: "var(--space-sm)", fontSize: "var(--font-xs)", color: "var(--color-error)" }}>{error}</div>}
+      {error && <div style={{ marginTop: 6, fontSize: 12, color: "var(--danger)" }}>{error}</div>}
     </div>
   );
 }

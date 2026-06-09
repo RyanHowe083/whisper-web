@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Whisper",
-  description: "Private fan communication platform",
+  description: "Ask privately. Creators answer publicly. Your identity stays yours.",
 };
 
 export default function RootLayout({
@@ -14,15 +14,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body>
+    <html lang="en" style={{ background: "#F7F4FF" }}>
+      <head>
+        <meta name="color-scheme" content="light" />
+      </head>
+      <body style={{ width: "100%", minHeight: "100vh", background: "#F7F4FF" }}>
         <AppHeader />
-        <main style={{ padding: "var(--space-2xl) var(--space-lg)" }}>
-          {children}
-        </main>
+        <main style={{ width: "100%" }}>{children}</main>
         <DevTools />
       </body>
     </html>
   );
 }
-

@@ -6,10 +6,10 @@ import type { PostCreateRequest, PostResponse } from "@/lib/types/api";
 
 interface PostComposerProps {
   onCreated: (post: PostResponse) => void;
+  onCancel?: () => void;
 }
 
-export default function PostComposer({ onCreated }: PostComposerProps) {
-  const [open, setOpen] = useState(false);
+export default function PostComposer({ onCreated, onCancel }: PostComposerProps) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -20,28 +20,16 @@ export default function PostComposer({ onCreated }: PostComposerProps) {
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
-
     setSubmitting(true);
     setError(null);
     try {
-      const body: PostCreateRequest = {
-        title: title.trim(),
-        content: content.trim(),
-      };
-      const created = await apiClient.post<PostResponse>(
-        "/api/creator/posts",
-        body
-      );
+      const body: PostCreateRequest = { title: title.trim(), content: content.trim() };
+      const created = await apiClient.post<PostResponse>("/api/creator/posts", body);
       setTitle("");
       setContent("");
-      setOpen(false);
       onCreated(created);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Failed to create post.");
-      }
+      setError(err instanceof ApiError ? err.message : "Failed to create post.");
     } finally {
       setSubmitting(false);
     }
@@ -51,145 +39,32 @@ export default function PostComposer({ onCreated }: PostComposerProps) {
     setTitle("");
     setContent("");
     setError(null);
-    setOpen(false);
-  };
-
-  if (!open) {
-    return (
-      <button
-        onClick={() => setOpen(true)}
-        style={{
-          padding: "var(--space-sm) var(--space-xl)",
-          background: "var(--color-primary)",
-          color: "#fff",
-          border: "none",
-          borderRadius: "var(--radius-md)",
-          fontSize: "var(--font-base)",
-          fontWeight: 600,
-          cursor: "pointer",
-        }}
-      >
-        + New Post
-      </button>
-    );
-  }
-
-  const fieldLabelStyle: React.CSSProperties = {
-    display: "block",
-    fontSize: "var(--font-base)",
-    fontWeight: 600,
-    color: "var(--color-text-secondary)",
-    marginBottom: "var(--space-xs)",
-  };
-
-  const inputStyle: React.CSSProperties = {
-    width: "100%",
-    padding: "var(--space-sm) var(--space-md)",
-    border: "1px solid var(--color-border)",
-    borderRadius: "var(--radius-md)",
-    fontSize: "var(--font-md)",
-    lineHeight: "var(--line-normal)",
-    boxSizing: "border-box",
+    if (onCancel) onCancel();
   };
 
   return (
-    <div
-      style={{
-        padding: "var(--space-xl)",
-        background: "var(--color-surface)",
-        border: "1px solid var(--color-border)",
-        borderRadius: "var(--radius-lg)",
-        marginBottom: "var(--space-2xl)",
-      }}
-    >
-      <h3
-        style={{
-          fontSize: "var(--font-lg)",
-          fontWeight: 700,
-          color: "var(--color-text)",
-          margin: 0,
-          marginBottom: "var(--space-xl)",
-        }}
-      >
-        Create Post
-      </h3>
-
-      {error && (
-        <div
-          style={{
-            padding: "var(--space-sm) var(--space-md)",
-            background: "var(--color-error-light)",
-            border: "1px solid var(--color-error-border)",
-            borderRadius: "var(--radius-md)",
-            color: "var(--color-error)",
-            fontSize: "var(--font-base)",
-            marginBottom: "var(--space-md)",
-          }}
-        >
-          {error}
+    <div className="card-surface" style={{ overflow: "hidden" }}>
+      <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <h3 style={{ fontSize: 15, fontWeight: 750, color: "var(--ink)", margin: 0 }}>New Post</h3>
+        <button onClick={handleCancel} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: "var(--muted)", lineHeight: 1, padding: "0 4px" }}>×</button>
+      </div>
+      <div style={{ padding: "18px 20px" }}>
+        {error && <div style={{ marginBottom: 14, padding: "10px 14px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--danger)" }}>{error}</div>}
+        <div style={{ marginBottom: 14 }}>
+          <label className="field-label">Title</label>
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's this post about?" className="field-input" />
         </div>
-      )}
-
-      <div style={{ marginBottom: "var(--space-lg)" }}>
-        <label style={fieldLabelStyle}>Title</label>
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="What's this post about?"
-          style={inputStyle}
-        />
-      </div>
-
-      <div style={{ marginBottom: "var(--space-xl)" }}>
-        <label style={fieldLabelStyle}>Content</label>
-        <textarea
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          rows={5}
-          placeholder="Write something your audience can whisper about…"
-          style={{ ...inputStyle, resize: "vertical" }}
-        />
-      </div>
-
-      <div style={{ display: "flex", gap: "var(--space-sm)" }}>
-        <button
-          onClick={handleSubmit}
-          disabled={!canSubmit}
-          style={{
-            flex: 1,
-            padding: "var(--space-sm) var(--space-lg)",
-            background: canSubmit
-              ? "var(--color-primary)"
-              : "var(--color-border)",
-            color: canSubmit ? "#fff" : "var(--color-text-faint)",
-            border: "none",
-            borderRadius: "var(--radius-md)",
-            fontSize: "var(--font-base)",
-            fontWeight: 600,
-            cursor: canSubmit ? "pointer" : "not-allowed",
-          }}
-        >
-          {submitting ? "Publishing…" : "Publish Post"}
-        </button>
-        <button
-          onClick={handleCancel}
-          disabled={submitting}
-          style={{
-            padding: "var(--space-sm) var(--space-lg)",
-            background: "var(--color-border-light)",
-            color: "var(--color-text-secondary)",
-            border: "none",
-            borderRadius: "var(--radius-md)",
-            fontSize: "var(--font-base)",
-            fontWeight: 600,
-            cursor: "pointer",
-          }}
-        >
-          Cancel
-        </button>
+        <div style={{ marginBottom: 18 }}>
+          <label className="field-label">Content</label>
+          <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={5} placeholder="Write something your audience can whisper about…" className="field-textarea" />
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          <button onClick={handleSubmit} disabled={!canSubmit} className="btn btn-primary" style={{ flex: 1 }}>
+            {submitting ? "Publishing…" : "Publish Post"}
+          </button>
+          <button onClick={handleCancel} className="btn btn-ghost">Cancel</button>
+        </div>
       </div>
     </div>
   );
 }
-

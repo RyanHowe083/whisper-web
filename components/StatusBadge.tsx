@@ -1,36 +1,12 @@
-interface StatusBadgeProps {
-  status: string;
-}
-
-const STATUS_STYLES: Record<string, { background: string; color: string }> = {
-  CREATED: { background: "var(--color-info-light)", color: "var(--color-info)" },
-  REPLIED: { background: "var(--color-success-light)", color: "var(--color-success)" },
-  STITCHED: { background: "var(--color-primary-light)", color: "var(--color-primary)" },
-  EXPIRED: { background: "var(--color-border-light)", color: "var(--color-text-muted)" },
+const STATUS_MAP: Record<string, { cls: string; label: string }> = {
+  CREATED: { cls: "chip chip-new", label: "New" },
+  REPLIED: { cls: "chip chip-replied", label: "Replied" },
+  STITCHED: { cls: "chip chip-public", label: "Public Answer" },
+  REACTED: { cls: "chip chip-reacted", label: "Reacted" },
+  EXPIRED: { cls: "chip", label: "Expired" },
 };
 
-const FALLBACK_STYLE = { background: "var(--color-border-light)", color: "var(--color-text-muted)" };
-
-export default function StatusBadge({ status }: StatusBadgeProps) {
-  const resolved = STATUS_STYLES[status] ?? FALLBACK_STYLE;
-
-  return (
-    <span
-      style={{
-        display: "inline-block",
-        padding: "2px var(--space-sm)",
-        borderRadius: "var(--radius-pill)",
-        fontSize: "var(--font-xs)",
-        fontWeight: 600,
-        textTransform: "uppercase",
-        letterSpacing: "0.5px",
-        lineHeight: "var(--line-tight)",
-        background: resolved.background,
-        color: resolved.color,
-      }}
-    >
-      {status}
-    </span>
-  );
+export default function StatusBadge({ status }: { status: string }) {
+  const config = STATUS_MAP[status] ?? { cls: "chip", label: status };
+  return <span className={config.cls}>{config.label}</span>;
 }
-

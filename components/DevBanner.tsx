@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, useCallback } from "react";
+import { useSyncExternalStore, useCallback, useState } from "react";
 import { getDevIdentity, clearDevIdentity } from "@/lib/identity/dev-identity";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
 
@@ -13,21 +13,22 @@ let cachedSnapshot: DevIdentity = { userId: null, creatorId: null };
 
 function getSnapshot(): DevIdentity {
   const next = getDevIdentity();
-  if (
-    next.userId !== cachedSnapshot.userId ||
-    next.creatorId !== cachedSnapshot.creatorId
-  ) {
+  if (next.userId !== cachedSnapshot.userId || next.creatorId !== cachedSnapshot.creatorId) {
     cachedSnapshot = next;
   }
   return cachedSnapshot;
 }
 
-function getServerSnapshot(): DevIdentity {
-  return cachedSnapshot;
+function getServerSnapshot(): DevIdentity { return cachedSnapshot; }
+
+function truncate(id: string | null) {
+  if (!id) return null;
+  return id.slice(0, 8);
 }
 
 export default function DevBanner() {
   const identity = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const [collapsed, setCollapsed] = useState(false);
 
   const handleClear = useCallback(() => {
     clearDevIdentity();
@@ -38,43 +39,21 @@ export default function DevBanner() {
   if (!identity.userId && !identity.creatorId) return null;
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        background: "var(--color-warn-light)",
-        borderTop: "2px solid #f59e0b",
-        padding: "var(--space-sm) var(--space-lg)",
-        fontSize: "var(--font-base)",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        zIndex: 9999,
-      }}
-    >
-      <span style={{ color: "var(--color-warn)" }}>
-        Dev Identity →
-        {identity.userId && ` User: ${identity.userId}`}
-        {identity.creatorId && ` Creator: ${identity.creatorId}`}
-      </span>
-      <button
-        onClick={handleClear}
-        style={{
-          background: "transparent",
-          border: "1px solid var(--color-warn-border)",
-          borderRadius: "var(--radius-sm)",
-          padding: "var(--space-xs) var(--space-md)",
-          cursor: "pointer",
-          fontWeight: 600,
-          fontSize: "var(--font-sm)",
-          color: "var(--color-warn)",
-        }}
-      >
-        Clear
+    <div style={{ position: "fixed", bottom: 12, left: 12, zIndex: 9999, display: "flex", alignItems: "center", gap: 8, background: "rgba(255,251,235,0.96)", border: "1px solid #F59E0B", borderRadius: "var(--radius-pill)", padding: collapsed ? "5px 12px" : "5px 8px 5px 14px", fontSize: 12, boxShadow: "0 4px 16px rgba(0,0,0,.12)", backdropFilter: "blur(8px)" }}>
+      <button onClick={() => setCollapsed(!collapsed)} style={{ background: "none", border: "none", cursor: "pointer", padding: 0, fontSize: 12, color: "#92400e", fontWeight: 700, display: "flex", alignItems: "center", gap: 5 }}>
+        <span style={{ fontSize: 10 }}>🔶</span>
+        {collapsed ? "dev" : "dev identity"}
       </button>
+      {!collapsed && (
+        <>
+          <span style={{ color: "#a16207", fontFamily: "monospace", fontSize: 11 }}>
+            {truncate(identity.userId) && `u:${truncate(identity.userId)}`}
+            {truncate(identity.userId) && truncate(identity.creatorId) && " "}
+            {truncate(identity.creatorId) && `c:${truncate(identity.creatorId)}`}
+          </span>
+          <button onClick={handleClear} style={{ background: "none", border: "none", cursor: "pointer", padding: "2px 4px", fontSize: 11, color: "#92400e", opacity: 0.6 }}>✕</button>
+        </>
+      )}
     </div>
   );
 }
-

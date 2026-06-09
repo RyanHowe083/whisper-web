@@ -1,15 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { apiClient, ApiError } from "@/lib/api/client";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
 import type { WhisperResponse, WhisperCreateRequest, FanIdentityResponse } from "@/lib/types/api";
-
-const IDENTITY_MODES = [
-  { value: "ANONYMOUS", label: "Anonymous", description: "No identity stored" },
-  { value: "EPHEMERAL", label: "Ephemeral", description: "Consistent handle for this creator" },
-  { value: "REVEALED", label: "Revealed", description: "Your identity is known to the creator" },
-];
 
 interface WhisperComposerProps {
   creatorId: string;
@@ -25,6 +20,7 @@ export default function WhisperComposer({ creatorId, postId }: WhisperComposerPr
 
   const MAX_LENGTH = 500;
   const needsIdentity = process.env.NODE_ENV === "development" && !getDevIdentity().userId;
+  const remaining = MAX_LENGTH - message.length;
   const canSubmit = message.trim().length > 0 && message.length <= MAX_LENGTH && !submitting && !sent;
 
   const handleSubmit = async () => {
@@ -34,10 +30,7 @@ export default function WhisperComposer({ creatorId, postId }: WhisperComposerPr
     try {
       const userId = getDevIdentity().userId;
       if (userId && identityMode !== "ANONYMOUS") {
-        await apiClient.post<FanIdentityResponse>("/api/fan/identity", {
-          creatorId,
-          mode: identityMode,
-        });
+        await apiClient.post<FanIdentityResponse>("/api/fan/identity", { creatorId, mode: identityMode });
       }
       const body: WhisperCreateRequest = { postId, message: message.trim() };
       await apiClient.post<WhisperResponse>(`/api/creators/${encodeURIComponent(creatorId)}/whispers`, body);
@@ -51,85 +44,87 @@ export default function WhisperComposer({ creatorId, postId }: WhisperComposerPr
 
   if (sent) {
     return (
-      <div style={{ padding: "var(--space-xl)", background: "var(--color-success-light)", border: "1px solid var(--color-success-border)", borderRadius: "var(--radius-lg)", textAlign: "center" }}>
-        <p style={{ fontSize: "var(--font-md)", color: "var(--color-success)", fontWeight: 600, margin: 0, marginBottom: "var(--space-sm)" }}>
-          Whisper sent.
+      <div style={{ padding: "40px 28px", background: "var(--success-soft)", border: "1px solid var(--success-border)", borderRadius: "var(--radius-lg)", textAlign: "center" }}>
+        <div style={{ fontSize: 40, marginBottom: 16 }}>✓</div>
+        <h3 style={{ fontSize: 20, fontWeight: 800, color: "var(--success)", marginBottom: 8, letterSpacing: "-.02em" }}>Whisper sent</h3>
+        <p style={{ fontSize: 14, color: "var(--slate)", marginBottom: 28, lineHeight: 1.6 }}>
+          Only the creator can see it. Your identity stays yours.
         </p>
-        <a href="/inbox" style={{ fontSize: "var(--font-base)", color: "var(--color-primary)", fontWeight: 500 }}>
-          View your inbox →
-        </a>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" as const }}>
+          <Link href="/inbox" className="btn btn-primary btn-sm">View My Inbox</Link>
+          <Link href={`/c/${encodeURIComponent(creatorId)}`} className="btn btn-secondary btn-sm">Back to Creator</Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div style={{ padding: "var(--space-xl)", background: "var(--color-surface)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-lg)" }}>
-      <h3 style={{ fontSize: "var(--font-lg)", fontWeight: 700, color: "var(--color-text)", margin: 0, marginBottom: "var(--space-sm)" }}>
-        Send a Whisper
-      </h3>
-      <p style={{ fontSize: "var(--font-sm)", color: "var(--color-text-faint)", margin: 0, marginBottom: "var(--space-xl)", lineHeight: "var(--line-normal)" }}>
-        Only the creator will see this.
-      </p>
-
-      {needsIdentity && (
-        <div style={{ padding: "var(--space-md) var(--space-lg)", background: "var(--color-warn-light)", border: "1px solid var(--color-warn-border)", borderRadius: "var(--radius-md)", fontSize: "var(--font-base)", color: "var(--color-warn)", marginBottom: "var(--space-lg)" }}>
-          Set an X-User-Id via the 🔧 Dev ID panel before sending.
-        </div>
-      )}
-
-      <div style={{ marginBottom: "var(--space-lg)" }}>
-        <div style={{ fontSize: "var(--font-xs)", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", marginBottom: "var(--space-sm)" }}>Identity</div>
-        <div style={{ display: "flex", gap: "var(--space-sm)" }}>
-          {IDENTITY_MODES.map((m) => (
-            <button
-              key={m.value}
-              onClick={() => setIdentityMode(m.value)}
-              title={m.description}
-              style={{
-                flex: 1,
-                padding: "var(--space-sm)",
-                border: identityMode === m.value ? "2px solid var(--color-primary)" : "1px solid var(--color-border)",
-                borderRadius: "var(--radius-md)",
-                background: identityMode === m.value ? "var(--color-primary-light)" : "var(--color-surface)",
-                fontSize: "var(--font-sm)",
-                fontWeight: identityMode === m.value ? 700 : 400,
-                cursor: "pointer",
-              }}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-        <p style={{ fontSize: "var(--font-xs)", color: "var(--color-text-faint)", margin: "var(--space-xs) 0 0" }}>
-          {IDENTITY_MODES.find((m) => m.value === identityMode)?.description}
-        </p>
+    <div className="card" style={{ overflow: "hidden" }}>
+      <div style={{ padding: "20px 24px 16px", borderBottom: "1px solid var(--border)" }}>
+        <h3 style={{ fontSize: 16, fontWeight: 800, color: "var(--ink)", margin: 0, marginBottom: 4, letterSpacing: "-.02em" }}>Send a Whisper</h3>
+        <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>Private. Only the creator will see it.</p>
       </div>
 
-      {error && (
-        <div style={{ padding: "var(--space-sm) var(--space-md)", background: "var(--color-error-light, #fee2e2)", border: "1px solid var(--color-error-border, #fca5a5)", borderRadius: "var(--radius-md)", color: "var(--color-error, #dc2626)", fontSize: "var(--font-base)", marginBottom: "var(--space-md)" }}>
-          {error}
+      <div style={{ padding: "20px 24px 24px" }}>
+        {needsIdentity && (
+          <div style={{ padding: "10px 14px", background: "var(--warning-soft)", border: "1px solid var(--warning-border)", borderRadius: "var(--radius)", fontSize: 13, color: "var(--warning)", marginBottom: 16 }}>
+            Set an identity via Dev ID to send.
+          </div>
+        )}
+
+        <div style={{ marginBottom: 16 }}>
+          <div className="field-label">Identity</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" as const }}>
+            {([
+              { value: "ANONYMOUS", label: "Anonymous", available: true },
+              { value: "EPHEMERAL", label: "Ephemeral", available: false },
+              { value: "REVEALED", label: "Revealed", available: false },
+            ]).map((m) => (
+              <button
+                key={m.value}
+                onClick={() => m.available && setIdentityMode(m.value)}
+                disabled={!m.available}
+                style={{
+                  padding: "7px 14px",
+                  border: identityMode === m.value ? "2px solid var(--purple)" : "1.5px solid var(--border)",
+                  borderRadius: "var(--radius)",
+                  background: identityMode === m.value ? "var(--soft-lavender)" : m.available ? "var(--surface)" : "var(--canvas)",
+                  fontSize: 13,
+                  fontWeight: identityMode === m.value ? 700 : 500,
+                  cursor: m.available ? "pointer" : "not-allowed",
+                  color: m.available ? (identityMode === m.value ? "var(--purple)" : "var(--ink)") : "var(--faint)",
+                  opacity: m.available ? 1 : 0.5,
+                  transition: "all var(--fast)",
+                }}
+              >
+                {m.label}{!m.available && <span style={{ fontSize: 9, marginLeft: 4, color: "var(--faint)" }}>Soon</span>}
+              </button>
+            ))}
+          </div>
         </div>
-      )}
 
-      <textarea
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        rows={4}
-        placeholder="Write your whisper..."
-        style={{ width: "100%", padding: "var(--space-sm) var(--space-md)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", fontSize: "var(--font-md)", lineHeight: "var(--line-normal)", resize: "vertical", marginBottom: "var(--space-xs)" }}
-      />
-      <div style={{ textAlign: "right", fontSize: "var(--font-xs)", marginBottom: "var(--space-lg)", color: message.length > MAX_LENGTH ? "#dc2626" : message.length > 450 ? "#d97706" : "var(--color-text-faint)" }}>
-        {message.length}/{MAX_LENGTH}
+        {error && (
+          <div style={{ padding: "10px 14px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius)", color: "var(--danger)", fontSize: 13, marginBottom: 12 }}>
+            {error}
+          </div>
+        )}
+
+        <textarea
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          rows={5}
+          placeholder="Write your whisper… only the creator will see it."
+          className="field-textarea"
+          style={{ marginBottom: 8 }}
+        />
+        <div style={{ textAlign: "right" as const, fontSize: 12, marginBottom: 16, color: remaining < 50 ? "var(--danger)" : remaining < 100 ? "var(--warning)" : "var(--faint)" }}>
+          {remaining} remaining
+        </div>
+
+        <button onClick={handleSubmit} disabled={!canSubmit} className="btn btn-primary btn-full">
+          {submitting ? "Sending…" : "Send Whisper"}
+        </button>
       </div>
-
-      <button
-        onClick={handleSubmit}
-        disabled={!canSubmit}
-        style={{ width: "100%", padding: "var(--space-sm) var(--space-lg)", background: canSubmit ? "var(--color-primary)" : "var(--color-border)", color: canSubmit ? "#fff" : "var(--color-text-faint)", border: "none", borderRadius: "var(--radius-md)", fontSize: "var(--font-md)", fontWeight: 600, cursor: canSubmit ? "pointer" : "not-allowed" }}
-      >
-        {submitting ? "Sending…" : "Send Whisper"}
-      </button>
     </div>
   );
 }
-

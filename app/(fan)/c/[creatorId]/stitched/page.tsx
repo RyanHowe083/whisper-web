@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import type { StitchResponse } from "@/lib/types/api";
 import { apiClient, ApiError } from "@/lib/api/client";
 import StitchedItem from "@/components/public/StitchedItem";
@@ -28,19 +29,13 @@ export default function CreatorStitchedPage() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
         try {
-          const allData = await apiClient.get<StitchResponse[]>("/api/stitches");
-          setStitches(allData.filter((s) => s.creatorId === creatorId));
+          const all = await apiClient.get<StitchResponse[]>("/api/stitches");
+          setStitches(all.filter((s) => s.creatorId === creatorId));
         } catch (fallbackErr) {
-          if (fallbackErr instanceof ApiError) {
-            setError(fallbackErr.message);
-          } else {
-            setError("Failed to load stitched answers.");
-          }
+          setError(fallbackErr instanceof ApiError ? fallbackErr.message : "Failed to load stitched answers.");
         }
-      } else if (err instanceof ApiError) {
-        setError(err.message);
       } else {
-        setError("Failed to load stitched answers.");
+        setError(err instanceof ApiError ? err.message : "Failed to load stitched answers.");
       }
     } finally {
       setLoading(false);
@@ -54,43 +49,47 @@ export default function CreatorStitchedPage() {
   if (loading) return <LoadingSpinner />;
 
   return (
-    <div style={{ maxWidth: 680, margin: "0 auto" }}>
-      <h1
-        style={{
-          fontSize: "var(--font-2xl)",
-          fontWeight: 700,
-          color: "var(--color-text)",
-          marginBottom: "var(--space-xs)",
-        }}
+    <div style={{ maxWidth: "var(--content-max)", margin: "0 auto", padding: "40px 24px" }}>
+      <Link
+        href={`/c/${encodeURIComponent(creatorId)}`}
+        style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--muted)", textDecoration: "none", marginBottom: 32, fontWeight: 500 }}
       >
-        Stitched Answers
+        ← Back to creator
+      </Link>
+
+      <h1 style={{ fontSize: "clamp(24px, 4vw, 34px)", fontWeight: 800, color: "var(--ink)", marginBottom: 8, letterSpacing: "-.03em" }}>
+        Public Answers
       </h1>
-      <p
-        style={{
-          fontSize: "var(--font-base)",
-          color: "var(--color-text-faint)",
-          marginBottom: "var(--space-2xl)",
-        }}
-      >
-        Public answers curated by the creator. Fan identity is never shown.
+      <p style={{ fontSize: 15, color: "var(--faint)", marginBottom: 36 }}>
+        Curated answers from private Whispers. Fan identity is never shown.
       </p>
 
       {error && (
-        <div style={{ marginBottom: "var(--space-lg)" }}>
+        <div style={{ marginBottom: 20 }}>
           <ErrorBanner message={error} onRetry={fetchStitches} />
         </div>
       )}
 
       {stitches.length === 0 && !error && (
-        <EmptyState message="No stitched answers yet." />
+        <EmptyState message="No public answers yet." sub="The creator hasn't stitched any whispers yet." />
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
+      <div style={{ display: "flex", flexDirection: "column" as const, gap: 16 }}>
         {stitches.map((s) => (
-          <StitchedItem key={s.id} stitch={s} />
+          <StitchedItem key={s.id} stitch={s} creatorId={creatorId} />
         ))}
       </div>
+
+      {stitches.length > 0 && (
+        <div style={{ textAlign: "center" as const, marginTop: 52, padding: "32px 28px", background: "var(--private-gradient)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-lg)" }}>
+          <p style={{ fontSize: 15, color: "var(--slate)", marginBottom: 20 }}>
+            Have a question of your own?
+          </p>
+          <Link href={`/c/${encodeURIComponent(creatorId)}`} className="btn btn-primary">
+            🔒 Send a Private Whisper
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
-

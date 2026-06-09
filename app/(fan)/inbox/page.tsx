@@ -20,11 +20,7 @@ export default function FanInboxPage() {
       const data = await apiClient.get<FanInboxItemResponse[]>("/api/fan/inbox");
       setItems(data);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Failed to load inbox.");
-      }
+      setError(err instanceof ApiError ? err.message : "Failed to load inbox.");
     } finally {
       setLoading(false);
     }
@@ -36,55 +32,47 @@ export default function FanInboxPage() {
 
   if (loading) return <LoadingSpinner />;
 
+  const newCount = items.filter((i) => i.status === "CREATED").length;
+  const repliedCount = items.filter((i) => i.status === "REPLIED").length;
+  const stitchedCount = items.filter((i) => i.status === "STITCHED").length;
+
   return (
-    <div style={{ maxWidth: 680, margin: "0 auto" }}>
-      <h1
-        style={{
-          fontSize: "var(--font-2xl)",
-          fontWeight: 700,
-          color: "var(--color-text)",
-          marginBottom: "var(--space-xl)",
-        }}
-      >
-        Your Inbox
-      </h1>
-
-      {error && (
-        <div style={{ marginBottom: "var(--space-lg)" }}>
-          <ErrorBanner message={error} onRetry={fetchInbox} />
-        </div>
-      )}
-
-      {items.length === 0 && !error && (
-        <EmptyState message="No updates yet. Whispers you send will appear here with their status." />
-      )}
+    <div style={{ maxWidth: "var(--content-wide)", margin: "0 auto", padding: "40px 24px" }}>
+      <div style={{ marginBottom: 28 }}>
+        <h1 style={{ fontSize: "clamp(26px,4vw,36px)", fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 6 }}>My Whispers</h1>
+        <p style={{ fontSize: 14, color: "var(--muted)" }}>Track what you sent privately and how creators responded.</p>
+      </div>
 
       {items.length > 0 && (
-        <div
-          style={{
-            border: "1px solid var(--color-border)",
-            borderRadius: "var(--radius-lg)",
-            overflow: "hidden",
-            background: "var(--color-surface)",
-          }}
-        >
-          {items.map((item) => (
-            <FanInboxItem key={item.whisperId} item={item} />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px,1fr))", gap: 12, marginBottom: 28 }}>
+          {[
+            { count: newCount, label: "Waiting", cls: "chip chip-new" },
+            { count: repliedCount, label: "Replied", cls: "chip chip-replied" },
+            { count: stitchedCount, label: "Answered Publicly", cls: "chip chip-public" },
+          ].map(({ count, label, cls }) => (
+            <div key={label} style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "18px 16px", boxShadow: "var(--shadow-sm)", textAlign: "center" as const }}>
+              <div style={{ fontSize: 30, fontWeight: 850, color: "var(--ink)", letterSpacing: "-.04em", lineHeight: 1, marginBottom: 6 }}>{count}</div>
+              <span className={cls}>{label}</span>
+            </div>
           ))}
         </div>
       )}
 
-      <p
-        style={{
-          marginTop: "var(--space-3xl)",
-          fontSize: "var(--font-sm)",
-          color: "var(--color-text-faint)",
-          textAlign: "center",
-        }}
-      >
-        Whispers are private. Only the creator sees them.
+      {error && <div style={{ marginBottom: 16 }}><ErrorBanner message={error} onRetry={fetchInbox} /></div>}
+
+      {items.length === 0 && !error && (
+        <EmptyState message="No whispers yet." sub="Find a creator and send your first private Whisper." icon="🔒" />
+      )}
+
+      {items.length > 0 && (
+        <div>
+          {items.map((item) => <FanInboxItem key={item.whisperId} item={item} />)}
+        </div>
+      )}
+
+      <p style={{ marginTop: 40, fontSize: 12, color: "var(--faint)", textAlign: "center" as const }}>
+        🔒 Whispers are private. Only creators see what you send.
       </p>
     </div>
   );
 }
-

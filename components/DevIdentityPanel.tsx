@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import {
   getDevIdentity,
   setDevUserId,
@@ -33,21 +34,10 @@ function getServerIdentitySnapshot(): DevIdentity {
   return cachedIdentity;
 }
 
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "var(--space-sm)",
-  border: "1px solid var(--color-border)",
-  borderRadius: "var(--radius-sm)",
-  fontSize: "var(--font-base)",
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "block",
-  marginBottom: "var(--space-xs)",
-  fontWeight: 600,
-  fontSize: "var(--font-sm)",
-  color: "var(--color-warn)",
-};
+function truncateId(id: string | null): string {
+  if (!id) return "—";
+  return id.slice(0, 8) + "…";
+}
 
 export default function DevIdentityPanel() {
   const identity = useSyncExternalStore(
@@ -60,18 +50,15 @@ export default function DevIdentityPanel() {
   const [creatorId, setCreatorId] = useState(identity.creatorId ?? "");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [demoCtx, setDemoCtx] = useState<DemoContextResponse | null>(null);
 
   if (process.env.NODE_ENV !== "development") {
     return null;
   }
 
   const handleApply = () => {
-    if (userId.trim()) {
-      setDevUserId(userId.trim());
-    }
-    if (creatorId.trim()) {
-      setDevCreatorId(creatorId.trim());
-    }
+    if (userId.trim()) setDevUserId(userId.trim());
+    if (creatorId.trim()) setDevCreatorId(creatorId.trim());
     window.dispatchEvent(new Event("storage"));
   };
 
@@ -84,12 +71,13 @@ export default function DevIdentityPanel() {
       setDevCreatorId(ctx.creatorId);
       setUserId(ctx.userId);
       setCreatorId(ctx.creatorId);
+      setDemoCtx(ctx);
       window.dispatchEvent(new Event("storage"));
     } catch (err) {
       if (err instanceof ApiError) {
         setLoadError(err.message);
       } else {
-        setLoadError("Backend unreachable");
+        setLoadError("Backend unreachable. Is the dev server running?");
       }
     } finally {
       setLoading(false);
@@ -100,130 +88,121 @@ export default function DevIdentityPanel() {
     clearDevIdentity();
     setUserId("");
     setCreatorId("");
+    setDemoCtx(null);
     window.dispatchEvent(new Event("storage"));
   };
 
-  const panelButtonStyle: React.CSSProperties = {
-    flex: 1,
-    border: "none",
-    borderRadius: "var(--radius-sm)",
-    padding: "var(--space-sm)",
-    cursor: "pointer",
-    fontWeight: 600,
-    fontSize: "var(--font-sm)",
-  };
+  const quickLinks = demoCtx
+    ? [
+        { label: "Fan Inbox", href: demoCtx.fanInboxUrl },
+        { label: "Creator Inbox", href: demoCtx.creatorInboxUrl },
+        { label: "Creator Posts", href: demoCtx.creatorPostsUrl },
+        { label: "Creator Stitched", href: demoCtx.creatorStitchedUrl },
+        { label: "Creator Profile", href: demoCtx.creatorProfileUrl },
+        { label: "First Post", href: demoCtx.firstPostUrl },
+      ]
+    : [];
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        top: "var(--space-sm)",
-        right: "var(--space-sm)",
-        zIndex: 10000,
-      }}
-    >
+    <div style={{ position: "fixed", top: 8, right: 8, zIndex: 10000 }}>
       <button
         onClick={() => setVisible(!visible)}
         style={{
-          background: "#fbbf24",
-          border: "2px solid #d97706",
-          borderRadius: "var(--radius-md)",
-          padding: "var(--space-xs) var(--space-md)",
-          fontSize: "var(--font-xs)",
-          fontWeight: 700,
+          background: "rgba(255,255,255,0.85)",
+          border: "1px dashed var(--border-strong)",
+          borderRadius: "var(--radius-pill)",
+          padding: "3px 10px",
+          fontSize: 10,
+          fontWeight: 600,
           cursor: "pointer",
-          textTransform: "uppercase",
+          letterSpacing: ".02em",
+          color: "var(--faint)",
+          backdropFilter: "blur(8px)",
+          boxShadow: "none",
+          opacity: 0.7,
         }}
       >
-        🔧 Dev ID
+        🔧 Dev
       </button>
+
       {visible && (
         <div
           style={{
-            marginTop: "var(--space-xs)",
-            background: "var(--color-warn-light)",
-            border: "2px solid #d97706",
-            borderRadius: "var(--radius-lg)",
-            padding: "var(--space-lg)",
+            marginTop: 6,
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius)",
+            padding: "16px",
             width: 280,
+            boxShadow: "var(--shadow-hover)",
           }}
         >
-          <div
-            style={{
-              fontWeight: 700,
-              fontSize: "var(--font-xs)",
-              color: "var(--color-warn)",
-              marginBottom: "var(--space-md)",
-              textTransform: "uppercase",
-              letterSpacing: "0.5px",
-            }}
-          >
-            ⚠ Dev Only — Identity Headers
+          <div style={{ fontWeight: 700, fontSize: 10, color: "var(--muted)", marginBottom: 12, textTransform: "uppercase" as const, letterSpacing: ".06em" }}>
+            Dev — Identity Headers
           </div>
+
           <button
             onClick={handleLoadDemo}
             disabled={loading}
             style={{
-              ...panelButtonStyle,
               width: "100%",
-              marginBottom: "var(--space-md)",
-              background: "#1d4ed8",
+              marginBottom: 12,
+              background: "var(--cta-gradient)",
               color: "#fff",
+              border: "none",
+              borderRadius: "var(--radius-sm)",
+              padding: "8px 14px",
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: loading ? "not-allowed" : "pointer",
               opacity: loading ? 0.6 : 1,
             }}
           >
             {loading ? "Loading…" : "⚡ Load Demo Identity"}
           </button>
+
           {loadError && (
-            <div
-              style={{
-                fontSize: "var(--font-xs)",
-                color: "#dc2626",
-                marginBottom: "var(--space-md)",
-              }}
-            >
+            <div style={{ fontSize: 12, color: "var(--danger)", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius-sm)", padding: "8px 10px", marginBottom: 12 }}>
               {loadError}
             </div>
           )}
-          <div style={{ marginBottom: "var(--space-md)" }}>
-            <label style={labelStyle}>X-User-Id</label>
-            <input
-              type="text"
-              value={userId}
-              onChange={(e) => setUserId(e.target.value)}
-              placeholder="UUID"
-              style={inputStyle}
-            />
+
+          {demoCtx && (
+            <div style={{ background: "var(--success-soft)", border: "1px solid var(--success-border)", borderRadius: "var(--radius-sm)", padding: "10px 12px", marginBottom: 12, fontSize: 12 }}>
+              <div style={{ fontWeight: 700, color: "var(--success)", marginBottom: 6 }}>✓ Demo identity loaded</div>
+              <div style={{ color: "var(--slate)", fontFamily: "monospace", marginBottom: 2 }}>User: {truncateId(demoCtx.userId)}</div>
+              <div style={{ color: "var(--slate)", fontFamily: "monospace", marginBottom: 10 }}>Creator: {truncateId(demoCtx.creatorId)}</div>
+              <div style={{ display: "flex", flexDirection: "column" as const, gap: 4 }}>
+                {quickLinks.map((link) => (
+                  <Link key={link.href} href={link.href} onClick={() => setVisible(false)} style={{ fontSize: 12, color: "var(--purple)", fontWeight: 500 }}>
+                    → {link.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {identity.userId && !demoCtx && (
+            <div style={{ marginBottom: 12, fontSize: 11, color: "var(--slate)", fontFamily: "monospace" }}>
+              <div>User: {truncateId(identity.userId)}</div>
+              <div>Creator: {truncateId(identity.creatorId)}</div>
+            </div>
+          )}
+
+          <div style={{ marginBottom: 10 }}>
+            <label style={{ display: "block", marginBottom: 4, fontWeight: 600, fontSize: 10, color: "var(--muted)", textTransform: "uppercase" as const, letterSpacing: ".04em" }}>X-User-Id</label>
+            <input type="text" value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="UUID" style={{ width: "100%", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 12, fontFamily: "monospace", background: "var(--surface)" }} />
           </div>
-          <div style={{ marginBottom: "var(--space-lg)" }}>
-            <label style={labelStyle}>X-Creator-Id</label>
-            <input
-              type="text"
-              value={creatorId}
-              onChange={(e) => setCreatorId(e.target.value)}
-              placeholder="UUID"
-              style={inputStyle}
-            />
+          <div style={{ marginBottom: 14 }}>
+            <label style={{ display: "block", marginBottom: 4, fontWeight: 600, fontSize: 10, color: "var(--muted)", textTransform: "uppercase" as const, letterSpacing: ".04em" }}>X-Creator-Id</label>
+            <input type="text" value={creatorId} onChange={(e) => setCreatorId(e.target.value)} placeholder="UUID" style={{ width: "100%", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 12, fontFamily: "monospace", background: "var(--surface)" }} />
           </div>
-          <div style={{ display: "flex", gap: "var(--space-sm)" }}>
-            <button
-              onClick={handleApply}
-              style={{
-                ...panelButtonStyle,
-                background: "#d97706",
-                color: "#fff",
-              }}
-            >
+
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={handleApply} style={{ flex: 1, background: "var(--cta-gradient)", color: "#fff", border: "none", borderRadius: "var(--radius-sm)", padding: "8px 12px", cursor: "pointer", fontWeight: 700, fontSize: 12 }}>
               Apply
             </button>
-            <button
-              onClick={handleClear}
-              style={{
-                ...panelButtonStyle,
-                background: "var(--color-border-light)",
-                color: "var(--color-text-secondary)",
-              }}
-            >
+            <button onClick={handleClear} style={{ flex: 1, background: "var(--canvas)", color: "var(--slate)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", padding: "8px 12px", cursor: "pointer", fontWeight: 600, fontSize: 12 }}>
               Clear
             </button>
           </div>
@@ -232,4 +211,3 @@ export default function DevIdentityPanel() {
     </div>
   );
 }
-

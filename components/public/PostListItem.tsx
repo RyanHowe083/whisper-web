@@ -7,56 +7,28 @@ interface PostListItemProps {
 }
 
 export default function PostListItem({ post, creatorId }: PostListItemProps) {
+  const href = `/c/${encodeURIComponent(creatorId)}/p/${encodeURIComponent(post.id)}`;
   return (
-    <Link
-      href={`/c/${encodeURIComponent(creatorId)}/p/${encodeURIComponent(post.id)}`}
-      style={{
-        display: "block",
-        padding: "var(--space-lg)",
-        borderBottom: "1px solid var(--color-border-light)",
-        textDecoration: "none",
-        transition: "background 0.15s",
-      }}
+    <div style={{ padding: "22px 28px", borderBottom: "1px solid var(--border)", background: "var(--surface)", transition: "background var(--fast)" }}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
+      onMouseLeave={(e) => (e.currentTarget.style.background = "var(--surface)")}
     >
-      <h3
-        style={{
-          fontSize: "var(--font-lg)",
-          fontWeight: 600,
-          color: "var(--color-text)",
-          margin: 0,
-          marginBottom: "var(--space-xs)",
-        }}
-      >
-        {post.title}
-      </h3>
-      <p
-        style={{
-          fontSize: "var(--font-md)",
-          color: "var(--color-text-muted)",
-          margin: 0,
-          lineHeight: "var(--line-normal)",
-          display: "-webkit-box",
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: "vertical",
-          overflow: "hidden",
-        }}
-      >
-        {post.content}
-      </p>
-      <div
-        style={{
-          marginTop: "var(--space-sm)",
-          fontSize: "var(--font-sm)",
-          color: "var(--color-text-faint)",
-        }}
-      >
-        {new Date(post.createdAt).toLocaleDateString(undefined, {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        })}
+      <Link href={href} style={{ textDecoration: "none", display: "block", marginBottom: 12 }}>
+        <h3 style={{ fontSize: 17, fontWeight: 700, color: "var(--ink)", margin: 0, marginBottom: 8, lineHeight: 1.3, letterSpacing: "-.02em" }}>
+          {post.title}
+        </h3>
+        <p style={{ fontSize: 14, color: "var(--slate)", margin: 0, lineHeight: 1.6, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" }}>
+          {post.content}
+        </p>
+      </Link>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" as const, gap: 8 }}>
+        <span style={{ fontSize: 12, color: "var(--faint)" }}>
+          {new Date(post.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+        </span>
+        <Link href={href} className="btn btn-primary btn-sm">
+          🔒 Whisper about this →
+        </Link>
       </div>
-    </Link>
+    </div>
   );
 }
-

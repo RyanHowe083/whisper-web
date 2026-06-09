@@ -16,6 +16,7 @@ export interface FanInboxItemResponse {
   whisperId: string;
   creatorId: string;
   creatorDisplayName: string | null;
+  creatorAvatarUrl: string | null;
   postId: string;
   status: string;
   message: string;
@@ -53,6 +54,9 @@ export interface CreatorProfileResponse {
   id: string;
   displayName: string;
   bio: string;
+  tagline: string | null;
+  avatarUrl: string | null;
+  coverImageUrl: string | null;
   verified: boolean;
   whispersEnabled: boolean;
   createdAt: string;
@@ -85,7 +89,14 @@ export interface FanIdentityResponse {
 export interface DemoContextResponse {
   creatorId: string;
   userId: string;
-  postId: string;
+  postIds: string[];
+  firstPostId: string;
+  creatorProfileUrl: string;
+  firstPostUrl: string;
+  creatorInboxUrl: string;
+  creatorPostsUrl: string;
+  creatorStitchedUrl: string;
+  fanInboxUrl: string;
 }
 
 export interface HealthResponse {
@@ -95,5 +106,52 @@ export interface HealthResponse {
 export interface ApiErrorResponse {
   code: string;
   message: string;
+}
+
+export interface CreatorSearchResponse {
+  creatorId: string;
+  displayName: string;
+  bio: string | null;
+  tagline: string | null;
+  avatarUrl: string | null;
+  coverImageUrl: string | null;
+  whispersEnabled: boolean;
+}
+
+export interface TopFanSummary {
+  fanId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  score: number;
+  whispersSent: number;
+  repliesReceived: number;
+  stitchedWhispers: number;
+  lastInteractionAt: string | null;
+}
+
+export interface PublicTopFanSummary {
+  displayName: string;
+  avatarUrl: string | null;
+  score: number;
+}
+
+export interface CircleResponse {
+  id: string;
+  creatorId: string;
+  name: string;
+  description: string | null;
+  coverImageUrl: string | null;
+  active: boolean;
+  futurePaid: boolean;
+  memberCount: number;
+  createdAt: string;
+}
+
+export interface CircleMemberResponse {
+  membershipId: string;
+  userId: string;
+  role: string;
+  status: string;
+  joinedAt: string;
 }
 

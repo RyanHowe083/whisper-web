@@ -20,11 +20,7 @@ export default function CreatorStitchedPage() {
       const data = await apiClient.get<StitchResponse[]>("/api/creator/stitches");
       setStitches(data);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Failed to load stitched answers.");
-      }
+      setError(err instanceof ApiError ? err.message : "Failed to load stitched answers.");
     } finally {
       setLoading(false);
     }
@@ -37,47 +33,24 @@ export default function CreatorStitchedPage() {
   if (loading) return <LoadingSpinner />;
 
   return (
-    <div style={{ maxWidth: 680, margin: "0 auto" }}>
-      <h1
-        style={{
-          fontSize: "var(--font-2xl)",
-          fontWeight: 700,
-          color: "var(--color-text)",
-          marginBottom: "var(--space-xs)",
-        }}
-      >
-        Stitched Answers
-      </h1>
-      <p
-        style={{
-          fontSize: "var(--font-base)",
-          color: "var(--color-text-faint)",
-          marginBottom: "var(--space-2xl)",
-        }}
-      >
-        Public answers you&apos;ve published. Fan identity is never shown.
-      </p>
+    <div className="studio-page">
+      <div style={{ marginBottom: 28 }}>
+        <h1 className="page-title" style={{ marginBottom: 6 }}>Public Archive</h1>
+        <p style={{ fontSize: 15, color: "var(--muted)" }}>Answers stitched from private Whispers. Fan identity is never shown.</p>
+      </div>
 
-      {error && (
-        <div style={{ marginBottom: "var(--space-lg)" }}>
-          <ErrorBanner message={error} onRetry={fetchStitches} />
-        </div>
-      )}
+      <div className="privacy-notice" style={{ marginBottom: 28 }}>
+        🎭 Fan identity is never shown in stitched answers.
+      </div>
+
+      {error && <div style={{ marginBottom: 20 }}><ErrorBanner message={error} onRetry={fetchStitches} /></div>}
 
       {stitches.length === 0 && !error && (
-        <EmptyState message="No stitched answers yet. Stitch a whisper from your inbox to create one." />
+        <EmptyState message="No stitched answers yet." sub="Stitch a whisper from your inbox to publish a public answer." />
       )}
 
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "var(--space-lg)",
-        }}
-      >
-        {stitches.map((s) => (
-          <StitchedItem key={s.id} stitch={s} />
-        ))}
+      <div style={{ display: "flex", flexDirection: "column" as const, gap: 16 }}>
+        {stitches.map((s) => <StitchedItem key={s.id} stitch={s} />)}
       </div>
     </div>
   );

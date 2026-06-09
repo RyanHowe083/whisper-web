@@ -5,18 +5,12 @@ import type { CreatorProfileResponse } from "@/lib/types/api";
 import { apiClient, ApiError } from "@/lib/api/client";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
+import AvatarDisplay from "@/components/AvatarDisplay";
 
 export default function CreatorProfilePage() {
   const [profile, setProfile] = useState<CreatorProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const [editingName, setEditingName] = useState(false);
-  const [editingBio, setEditingBio] = useState(false);
-  const [nameVal, setNameVal] = useState("");
-  const [bioVal, setBioVal] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
 
   const fetchProfile = useCallback(async () => {
     setLoading(true);
@@ -24,8 +18,6 @@ export default function CreatorProfilePage() {
     try {
       const data = await apiClient.get<CreatorProfileResponse>("/api/creator/profile");
       setProfile(data);
-      setNameVal(data.displayName);
-      setBioVal(data.bio ?? "");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load profile.");
     } finally {
@@ -37,136 +29,91 @@ export default function CreatorProfilePage() {
     fetchProfile();
   }, [fetchProfile]);
 
-  const handleSave = async () => {
-    if (!profile) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const updated = await apiClient.patch<CreatorProfileResponse>("/api/creator/profile", {
-        displayName: nameVal.trim() || profile.displayName,
-        bio: bioVal,
-        whispersEnabled: profile.whispersEnabled,
-      });
-      setProfile(updated);
-      setEditingName(false);
-      setEditingBio(false);
-    } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : "Failed to save.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleToggleWhispers = async () => {
-    if (!profile) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const updated = await apiClient.patch<CreatorProfileResponse>("/api/creator/profile", {
-        displayName: profile.displayName,
-        bio: profile.bio ?? "",
-        whispersEnabled: !profile.whispersEnabled,
-      });
-      setProfile(updated);
-    } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : "Failed to save.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   if (loading) return <LoadingSpinner />;
 
   return (
-    <div style={{ maxWidth: 680, margin: "0 auto" }}>
-      <h1 style={{ fontSize: "var(--font-2xl)", fontWeight: 700, color: "var(--color-text)", marginBottom: "var(--space-xl)" }}>
-        Creator Profile
-      </h1>
+    <div className="studio-page">
+      <div style={{ marginBottom: 32 }}>
+        <h1 className="page-title" style={{ marginBottom: 6 }}>Settings</h1>
+        <p style={{ fontSize: 15, color: "var(--muted)" }}>Your creator profile and whisper preferences.</p>
+      </div>
 
-      {error && <ErrorBanner message={error} onRetry={fetchProfile} />}
-      {saveError && <div style={{ marginBottom: "var(--space-lg)", padding: "var(--space-md)", background: "var(--color-error-light, #fee2e2)", borderRadius: "var(--radius-md)", color: "var(--color-error, #dc2626)", fontSize: "var(--font-base)" }}>{saveError}</div>}
+      {error && <div style={{ marginBottom: 20 }}><ErrorBanner message={error} onRetry={fetchProfile} /></div>}
 
       {profile && (
-        <div style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-lg)", background: "var(--color-surface)", overflow: "hidden" }}>
-          <div style={{ padding: "var(--space-xl)", borderBottom: "1px solid var(--color-border-light)" }}>
-            <label style={{ display: "block", fontSize: "var(--font-xs)", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", marginBottom: "var(--space-sm)" }}>Display Name</label>
-            {editingName ? (
-              <input
-                type="text"
-                value={nameVal}
-                onChange={(e) => setNameVal(e.target.value)}
-                style={{ width: "100%", padding: "var(--space-sm)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", fontSize: "var(--font-lg)", fontWeight: 700 }}
-                autoFocus
+        <div style={{ maxWidth: 560, display: "flex", flexDirection: "column" as const, gap: 20 }}>
+          <section className="card-surface" style={{ overflow: "hidden" }}>
+            <div style={{ padding: "18px 24px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 14 }}>
+              <AvatarDisplay
+                name={profile.displayName}
+                avatarUrl={profile.avatarUrl}
+                size={56}
+                borderRadius="var(--radius)"
               />
-            ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
-                <span style={{ fontSize: "var(--font-lg)", fontWeight: 700, color: "var(--color-text)" }}>{profile.displayName}</span>
-                <button onClick={() => setEditingName(true)} style={{ background: "none", border: "none", color: "var(--color-primary)", cursor: "pointer", fontSize: "var(--font-sm)" }}>Edit</button>
+              <div>
+                <h2 style={{ fontSize: 18, fontWeight: 800, color: "var(--ink)", margin: 0, letterSpacing: "-.02em" }}>{profile.displayName}</h2>
+                {profile.tagline && (
+                  <p style={{ fontSize: 12, color: "var(--purple)", fontWeight: 600, margin: "2px 0 0" }}>{profile.tagline}</p>
+                )}
+                {profile.verified && (
+                  <span className="chip chip-replied" style={{ marginTop: 4, display: "inline-flex" }}>Verified</span>
+                )}
               </div>
-            )}
-          </div>
-
-          <div style={{ padding: "var(--space-xl)", borderBottom: "1px solid var(--color-border-light)" }}>
-            <label style={{ display: "block", fontSize: "var(--font-xs)", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase", marginBottom: "var(--space-sm)" }}>Bio</label>
-            {editingBio ? (
-              <textarea
-                value={bioVal}
-                onChange={(e) => setBioVal(e.target.value)}
-                rows={4}
-                style={{ width: "100%", padding: "var(--space-sm)", border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", fontSize: "var(--font-base)", resize: "vertical" }}
-                autoFocus
-              />
-            ) : (
-              <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-md)" }}>
-                <span style={{ fontSize: "var(--font-base)", color: "var(--color-text-secondary)", flex: 1, lineHeight: "var(--line-relaxed)" }}>{profile.bio || "No bio yet."}</span>
-                <button onClick={() => setEditingBio(true)} style={{ background: "none", border: "none", color: "var(--color-primary)", cursor: "pointer", fontSize: "var(--font-sm)", flexShrink: 0 }}>Edit</button>
+            </div>
+            <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column" as const, gap: 18 }}>
+              <div>
+                <div className="field-label">Display Name</div>
+                <div style={{ fontSize: 15, color: "var(--ink)", fontWeight: 500, padding: "10px 12px", background: "var(--canvas)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)" }}>{profile.displayName}</div>
               </div>
-            )}
-          </div>
-
-          <div style={{ padding: "var(--space-xl)", borderBottom: "1px solid var(--color-border-light)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div>
-              <div style={{ fontSize: "var(--font-base)", fontWeight: 600, color: "var(--color-text)", marginBottom: "var(--space-xs)" }}>Accept Whispers</div>
-              <div style={{ fontSize: "var(--font-sm)", color: "var(--color-text-muted)" }}>Fans can send whispers when enabled.</div>
+              {profile.bio && (
+                <div>
+                  <div className="field-label">Bio</div>
+                  <div style={{ fontSize: 14, color: "var(--slate)", lineHeight: 1.6, padding: "10px 12px", background: "var(--canvas)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)" }}>{profile.bio}</div>
+                </div>
+              )}
+              <div>
+                <div className="field-label">Avatar URL</div>
+                <div style={{ fontSize: 13, color: "var(--slate)", fontFamily: "monospace", padding: "8px 12px", background: "var(--canvas)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)", wordBreak: "break-all" as const }}>
+                  {profile.avatarUrl || <span style={{ color: "var(--faint)" }}>Not set</span>}
+                </div>
+              </div>
+              <div>
+                <div className="field-label">Cover Image URL</div>
+                <div style={{ fontSize: 13, color: "var(--slate)", fontFamily: "monospace", padding: "8px 12px", background: "var(--canvas)", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)", wordBreak: "break-all" as const }}>
+                  {profile.coverImageUrl || <span style={{ color: "var(--faint)" }}>Not set</span>}
+                </div>
+              </div>
+              <div style={{ padding: "10px 12px", background: "var(--soft-lavender)", borderRadius: "var(--radius-sm)", fontSize: 12, color: "var(--purple)", fontWeight: 500 }}>
+                Profile editing coming in a future update.
+              </div>
             </div>
-            <button
-              onClick={handleToggleWhispers}
-              disabled={saving}
-              style={{
-                padding: "var(--space-sm) var(--space-lg)",
-                fontWeight: 600,
-                fontSize: "var(--font-sm)",
-                border: "none",
-                borderRadius: "var(--radius-md)",
-                cursor: saving ? "not-allowed" : "pointer",
-                background: profile.whispersEnabled ? "var(--color-success)" : "var(--color-border)",
-                color: profile.whispersEnabled ? "#fff" : "var(--color-text-faint)",
-              }}
-            >
-              {profile.whispersEnabled ? "Enabled" : "Disabled"}
-            </button>
-          </div>
+          </section>
 
-          {(editingName || editingBio) && (
-            <div style={{ padding: "var(--space-lg)", display: "flex", gap: "var(--space-md)" }}>
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                style={{ padding: "var(--space-sm) var(--space-xl)", background: "var(--color-primary)", color: "#fff", border: "none", borderRadius: "var(--radius-md)", fontWeight: 600, fontSize: "var(--font-base)", cursor: saving ? "not-allowed" : "pointer" }}
-              >
-                {saving ? "Saving…" : "Save"}
-              </button>
-              <button
-                onClick={() => { setEditingName(false); setEditingBio(false); setNameVal(profile.displayName); setBioVal(profile.bio ?? ""); }}
-                style={{ padding: "var(--space-sm) var(--space-xl)", background: "none", border: "1px solid var(--color-border)", borderRadius: "var(--radius-md)", fontSize: "var(--font-base)", cursor: "pointer" }}
-              >
-                Cancel
-              </button>
+          <section className="card-surface" style={{ overflow: "hidden" }}>
+            <div style={{ padding: "18px 24px", borderBottom: "1px solid var(--border)" }}>
+              <h2 style={{ fontSize: 16, fontWeight: 750, color: "var(--ink)", margin: 0 }}>Whisper Settings</h2>
             </div>
-          )}
+            <div style={{ padding: "20px 24px" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 16 }}>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 4 }}>Accept whispers</div>
+                  <div style={{ fontSize: 13, color: "var(--muted)" }}>Allow fans to send you private whispers</div>
+                </div>
+                <span className={profile.whispersEnabled ? "chip chip-replied" : "chip"} style={{ flexShrink: 0 }}>
+                  {profile.whispersEnabled ? "● On" : "● Off"}
+                </span>
+              </div>
+              <div style={{ padding: "10px 12px", background: "var(--soft-lavender)", borderRadius: "var(--radius-sm)", fontSize: 12, color: "var(--purple)", fontWeight: 500 }}>
+                Toggle coming in a future update.
+              </div>
+            </div>
+          </section>
+
+          <div className="privacy-notice">
+            🎭 Stitched public answers never reveal who asked.
+          </div>
         </div>
       )}
     </div>
   );
 }
-

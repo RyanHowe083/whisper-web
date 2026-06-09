@@ -7,46 +7,13 @@ interface ErrorBannerProps {
 
 export default function ErrorBanner({ message, onRetry }: ErrorBannerProps) {
   return (
-    <div
-      style={{
-        padding: "var(--space-md) var(--space-lg)",
-        background: "var(--color-error-light)",
-        border: "1px solid var(--color-error-border)",
-        borderRadius: "var(--radius-lg)",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: "var(--space-md)",
-      }}
-    >
-      <span
-        style={{
-          fontSize: "var(--font-md)",
-          color: "var(--color-error)",
-          lineHeight: "var(--line-normal)",
-        }}
-      >
-        {message}
-      </span>
+    <div style={{ padding: "12px 16px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+      <span style={{ fontSize: 14, color: "var(--danger)", lineHeight: 1.5 }}>{message}</span>
       {onRetry && (
-        <button
-          onClick={onRetry}
-          style={{
-            background: "transparent",
-            color: "var(--color-error)",
-            border: "1px solid var(--color-error-border)",
-            borderRadius: "var(--radius-md)",
-            padding: "var(--space-xs) var(--space-md)",
-            cursor: "pointer",
-            fontSize: "var(--font-base)",
-            fontWeight: 500,
-            whiteSpace: "nowrap",
-          }}
-        >
+        <button onClick={onRetry} className="btn btn-ghost btn-sm" style={{ color: "var(--danger)", flexShrink: 0 }}>
           Retry
         </button>
       )}
     </div>
   );
 }
-

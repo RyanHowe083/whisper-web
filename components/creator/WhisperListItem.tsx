@@ -16,9 +16,11 @@ export default function WhisperListItem({
   onSelect,
 }: WhisperListItemProps) {
   const preview =
-    whisper.message.length > 80
-      ? whisper.message.slice(0, 80) + "…"
+    whisper.message.length > 110
+      ? whisper.message.slice(0, 110) + "…"
       : whisper.message;
+
+  const isNew = whisper.status === "CREATED";
 
   return (
     <button
@@ -26,50 +28,38 @@ export default function WhisperListItem({
       style={{
         display: "block",
         width: "100%",
-        textAlign: "left",
-        padding: "var(--space-md) var(--space-lg)",
+        textAlign: "left" as const,
+        padding: "16px 20px",
         border: "none",
-        borderBottom: "1px solid var(--color-border-light)",
-        background: selected ? "var(--color-info-light)" : "var(--color-surface)",
+        borderBottom: "1px solid var(--border)",
+        borderLeft: selected ? "3px solid var(--purple)" : isNew ? "3px solid var(--info)" : "3px solid transparent",
+        background: selected ? "var(--soft-lavender)" : "var(--surface)",
         cursor: "pointer",
-        transition: "background 0.15s",
+        transition: "background var(--fast)",
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "var(--space-xs)",
-        }}
-      >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8 }}>
         <StatusBadge status={whisper.status} />
         <TimeDisplay iso={whisper.createdAt} />
       </div>
       <p
         style={{
-          fontSize: "var(--font-md)",
-          color: "var(--color-text-secondary)",
+          fontSize: 14,
+          color: isNew ? "var(--ink)" : "var(--slate)",
           margin: 0,
-          lineHeight: "var(--line-normal)",
+          lineHeight: 1.5,
+          fontWeight: isNew ? 600 : 400,
         }}
       >
         {preview}
       </p>
-      <div
-        style={{
-          display: "flex",
-          gap: "var(--space-sm)",
-          marginTop: "var(--space-sm)",
-          fontSize: "var(--font-xs)",
-          color: "var(--color-text-faint)",
-        }}
-      >
-        {whisper.creatorReaction && <span>✦ Reacted</span>}
-        {whisper.replyMessage && <span>↩ Replied</span>}
-        {whisper.status === "STITCHED" && <span>✂ Stitched</span>}
-      </div>
+      {(whisper.creatorReaction || whisper.replyMessage || whisper.status === "STITCHED") && (
+        <div style={{ display: "flex", gap: 10, marginTop: 8, fontSize: 11, color: "var(--faint)" }}>
+          {whisper.creatorReaction && <span>Reacted</span>}
+          {whisper.replyMessage && <span>Replied</span>}
+          {whisper.status === "STITCHED" && <span>Stitched</span>}
+        </div>
+      )}
     </button>
   );
 }
-

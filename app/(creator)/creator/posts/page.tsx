@@ -13,6 +13,7 @@ export default function CreatorPostsPage() {
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showComposer, setShowComposer] = useState(false);
 
   const fetchPosts = useCallback(async () => {
     setLoading(true);
@@ -33,6 +34,7 @@ export default function CreatorPostsPage() {
 
   const handlePostCreated = (post: PostResponse) => {
     setPosts((prev) => [post, ...prev]);
+    setShowComposer(false);
   };
 
   const handleTogglePublish = async (post: PostResponse) => {
@@ -49,66 +51,54 @@ export default function CreatorPostsPage() {
 
   if (loading) return <LoadingSpinner />;
 
+  const published = posts.filter((p) => p.published).length;
+
   return (
-    <div style={{ maxWidth: 680, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--space-xl)" }}>
-        <h1 style={{ fontSize: "var(--font-2xl)", fontWeight: 700, color: "var(--color-text)", margin: 0 }}>
-          Your Posts
-        </h1>
-        <PostComposer onCreated={handlePostCreated} />
+    <div className="studio-page">
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 28, gap: 16, flexWrap: "wrap" as const }}>
+        <div>
+          <h1 className="page-title" style={{ marginBottom: 4 }}>Posts</h1>
+          <p style={{ fontSize: 14, color: "var(--muted)" }}>
+            {posts.length} post{posts.length !== 1 ? "s" : ""}
+            {published > 0 && ` · ${published} published`}
+          </p>
+        </div>
+        {!showComposer && (
+          <button onClick={() => setShowComposer(true)} className="btn btn-primary">
+            + New Post
+          </button>
+        )}
       </div>
 
-      {error && (
-        <div style={{ marginBottom: "var(--space-lg)" }}>
-          <ErrorBanner message={error} onRetry={fetchPosts} />
+      {showComposer && (
+        <div style={{ marginBottom: 28 }}>
+          <PostComposer onCreated={handlePostCreated} onCancel={() => setShowComposer(false)} />
         </div>
       )}
 
-      {posts.length === 0 && !error && (
-        <EmptyState message="No posts yet. Create your first post above." />
+      {error && <div style={{ marginBottom: 20 }}><ErrorBanner message={error} onRetry={fetchPosts} /></div>}
+
+      {posts.length === 0 && !error && !showComposer && (
+        <EmptyState message="No posts yet." sub="Create your first post to start accepting whispers from fans." />
       )}
 
       {posts.length > 0 && (
-        <div style={{ border: "1px solid var(--color-border)", borderRadius: "var(--radius-lg)", overflow: "hidden", background: "var(--color-surface)" }}>
+        <div style={{ display: "flex", flexDirection: "column" as const, gap: 12 }}>
           {posts.map((post) => (
-            <div key={post.id} style={{ padding: "var(--space-lg)", borderBottom: "1px solid var(--color-border-light)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "var(--space-md)" }}>
+            <div key={post.id} className="card-surface" style={{ padding: "20px 24px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)", marginBottom: "var(--space-xs)" }}>
-                    <h3 style={{ fontSize: "var(--font-lg)", fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
-                      {post.title}
-                    </h3>
-                    <span style={{
-                      fontSize: "var(--font-xs)",
-                      fontWeight: 700,
-                      padding: "2px 8px",
-                      borderRadius: "var(--radius-sm)",
-                      background: post.published ? "var(--color-success-light)" : "var(--color-border-light)",
-                      color: post.published ? "var(--color-success)" : "var(--color-text-faint)",
-                      textTransform: "uppercase",
-                    }}>
-                      {post.published ? "Published" : "Draft"}
-                    </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6, flexWrap: "wrap" as const }}>
+                    <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ink)", margin: 0, letterSpacing: "-.02em" }}>{post.title}</h3>
+                    <span className={post.published ? "chip chip-replied" : "chip"}>{post.published ? "Published" : "Draft"}</span>
                   </div>
-                  <p style={{ fontSize: "var(--font-md)", color: "var(--color-text-muted)", margin: 0, lineHeight: "var(--line-normal)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                  <p style={{ fontSize: 14, color: "var(--muted)", margin: 0, lineHeight: 1.55, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" }}>
                     {post.content}
                   </p>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "var(--space-sm)", flexShrink: 0 }}>
+                <div style={{ display: "flex", flexDirection: "column" as const, alignItems: "flex-end", gap: 8, flexShrink: 0 }}>
                   <TimeDisplay iso={post.createdAt} />
-                  <button
-                    onClick={() => handleTogglePublish(post)}
-                    style={{
-                      padding: "var(--space-xs) var(--space-md)",
-                      fontSize: "var(--font-xs)",
-                      fontWeight: 600,
-                      border: "1px solid var(--color-border)",
-                      borderRadius: "var(--radius-sm)",
-                      background: "none",
-                      cursor: "pointer",
-                      color: post.published ? "var(--color-error, #dc2626)" : "var(--color-success)",
-                    }}
-                  >
+                  <button onClick={() => handleTogglePublish(post)} className={`btn btn-sm ${post.published ? "btn-ghost" : "btn-secondary"}`} style={{ color: post.published ? "var(--danger)" : "var(--success)" }}>
                     {post.published ? "Unpublish" : "Publish"}
                   </button>
                 </div>

@@ -3,13 +3,17 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import type { CreatorProfileResponse, PostResponse } from "@/lib/types/api";
+import type { CreatorProfileResponse, PostResponse, StitchResponse } from "@/lib/types/api";
 import { apiClient, ApiError } from "@/lib/api/client";
 import CreatorHeader from "@/components/public/CreatorHeader";
 import PostListItem from "@/components/public/PostListItem";
+import StitchedItem from "@/components/public/StitchedItem";
+import PublicTopFansSection from "@/components/public/PublicTopFansSection";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
+
+type Tab = "posts" | "stitched";
 
 export default function CreatorProfilePage() {
   const params = useParams<{ creatorId: string }>();
@@ -17,29 +21,36 @@ export default function CreatorProfilePage() {
 
   const [creator, setCreator] = useState<CreatorProfileResponse | null>(null);
   const [posts, setPosts] = useState<PostResponse[]>([]);
+  const [stitches, setStitches] = useState<StitchResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("posts");
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [creatorData, postsData] = await Promise.all([
-        apiClient.get<CreatorProfileResponse>(
-          `/api/creators/${encodeURIComponent(creatorId)}`
-        ),
-        apiClient.get<PostResponse[]>(
-          `/api/creators/${encodeURIComponent(creatorId)}/posts`
-        ),
+        apiClient.get<CreatorProfileResponse>(`/api/creators/${encodeURIComponent(creatorId)}`),
+        apiClient.get<PostResponse[]>(`/api/creators/${encodeURIComponent(creatorId)}/posts`),
       ]);
       setCreator(creatorData);
       setPosts(postsData);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Failed to load creator profile.");
+      try {
+        const stitchData = await apiClient.get<StitchResponse[]>(
+          `/api/stitches?creatorId=${encodeURIComponent(creatorId)}`
+        );
+        setStitches(stitchData);
+      } catch {
+        try {
+          const all = await apiClient.get<StitchResponse[]>("/api/stitches");
+          setStitches(all.filter((s) => s.creatorId === creatorId));
+        } catch {
+          setStitches([]);
+        }
       }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load creator profile.");
     } finally {
       setLoading(false);
     }
@@ -51,73 +62,63 @@ export default function CreatorProfilePage() {
 
   if (loading) return <LoadingSpinner />;
 
-  return (
-    <div style={{ maxWidth: 680, margin: "0 auto" }}>
-      {error && (
-        <div style={{ marginBottom: "var(--space-lg)" }}>
-          <ErrorBanner message={error} onRetry={fetchData} />
-        </div>
-      )}
+  const firstPostId = posts[0]?.id;
 
-      {creator && <CreatorHeader creator={creator} />}
+  const tabBtn = (t: Tab, label: string) => (
+    <button
+      onClick={() => setTab(t)}
+      style={{
+        padding: "8px 20px", fontSize: 14, fontWeight: tab === t ? 700 : 500,
+        color: tab === t ? "var(--purple)" : "var(--muted)", background: tab === t ? "var(--soft-lavender)" : "transparent",
+        border: "none", borderRadius: "var(--radius-pill)", cursor: "pointer", transition: "all var(--fast)",
+      }}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="page-wrap-wide">
+      {error && <div style={{ marginBottom: 20 }}><ErrorBanner message={error} onRetry={fetchData} /></div>}
+      {creator && <CreatorHeader creator={creator} creatorId={creatorId} firstPostId={firstPostId} />}
 
       {creator && (
-        <div style={{ marginBottom: "var(--space-lg)" }}>
-          <div
-            style={{
-              display: "flex",
-              gap: "var(--space-lg)",
-              borderBottom: "1px solid var(--color-border)",
-              marginBottom: "var(--space-lg)",
-            }}
-          >
-            <span
-              style={{
-                fontSize: "var(--font-md)",
-                fontWeight: 600,
-                color: "var(--color-text)",
-                paddingBottom: "var(--space-sm)",
-                borderBottom: "2px solid var(--color-text)",
-              }}
-            >
-              Posts
-            </span>
-            <Link
-              href={`/c/${encodeURIComponent(creatorId)}/stitched`}
-              style={{
-                fontSize: "var(--font-md)",
-                fontWeight: 400,
-                color: "var(--color-text-muted)",
-                paddingBottom: "var(--space-sm)",
-                borderBottom: "2px solid transparent",
-                textDecoration: "none",
-              }}
-            >
-              Stitched Answers
-            </Link>
+        <div>
+          <PublicTopFansSection creatorId={creatorId} />
+
+          <div style={{ display: "flex", gap: 4, padding: 4, background: "var(--surface)", borderRadius: "var(--radius-pill)", border: "1px solid var(--border)", width: "fit-content", marginBottom: 28 }}>
+            {tabBtn("posts", "Posts")}
+            {tabBtn("stitched", "Public Answers")}
           </div>
-        </div>
-      )}
 
-      {posts.length === 0 && !error && (
-        <EmptyState message="No posts yet." />
-      )}
+          {tab === "posts" && (
+            <>
+              {posts.length === 0 && <EmptyState message="No posts yet." sub="Check back soon." />}
+              {posts.length > 0 && (
+                <div className="card-surface" style={{ overflow: "hidden" }}>
+                  {posts.map((post) => <PostListItem key={post.id} post={post} creatorId={creatorId} />)}
+                </div>
+              )}
+            </>
+          )}
 
-      {posts.length > 0 && (
-        <div
-          style={{
-            border: "1px solid var(--color-border)",
-            borderRadius: "var(--radius-lg)",
-            overflow: "hidden",
-            background: "var(--color-surface)",
-          }}
-        >
-          {posts.map((post) => (
-            <PostListItem key={post.id} post={post} creatorId={creatorId} />
-          ))}
+          {tab === "stitched" && (
+            <>
+              {stitches.length === 0 && <EmptyState message="No public answers yet." sub="When the creator stitches a whisper, it appears here." />}
+              <div style={{ display: "flex", flexDirection: "column" as const, gap: 16 }}>
+                {stitches.map((s) => <StitchedItem key={s.id} stitch={s} creatorId={creatorId} />)}
+              </div>
+              {stitches.length > 0 && (
+                <div style={{ textAlign: "center" as const, marginTop: 28 }}>
+                  <Link href={`/c/${encodeURIComponent(creatorId)}/stitched`} style={{ fontSize: 14, color: "var(--purple)", fontWeight: 600 }}>
+                    View all public answers →
+                  </Link>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>
   );
 }
-
