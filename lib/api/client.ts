@@ -86,5 +86,18 @@ export const apiClient = {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   },
+
+  async upload<T>(path: string, file: File, fieldName = "file"): Promise<T> {
+    const url = `${BASE_URL}${path}`;
+    const form = new FormData();
+    form.append(fieldName, file);
+    const headers: Record<string, string> = { ...getAuthHeaders() };
+    const response = await fetch(url, { method: "POST", headers, body: form });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new ApiError(response.status, body.code ?? "UNKNOWN", body.message ?? response.statusText);
+    }
+    return response.json();
+  },
 };
 

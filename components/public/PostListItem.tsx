@@ -13,6 +13,15 @@ export default function PostListItem({ post, creatorId }: PostListItemProps) {
       onMouseEnter={(e) => (e.currentTarget.style.background = "var(--canvas)")}
       onMouseLeave={(e) => (e.currentTarget.style.background = "var(--surface)")}
     >
+      {post.mediaUrl && (
+        <Link href={href} style={{ display: "block", marginBottom: 14 }}>
+          {post.mediaUrl.match(/\.(mp4|webm|mov|avi)(\?|$)/i) ? (
+            <video src={post.mediaUrl} controls style={{ width: "100%", maxHeight: 240, borderRadius: "var(--radius-sm)", display: "block" }} />
+          ) : (
+            <img src={post.mediaUrl} alt={post.title} style={{ width: "100%", maxHeight: 240, objectFit: "cover", borderRadius: "var(--radius-sm)", display: "block" }} />
+          )}
+        </Link>
+      )}
       <Link href={href} style={{ textDecoration: "none", display: "block", marginBottom: 12 }}>
         <h3 style={{ fontSize: 17, fontWeight: 700, color: "var(--ink)", margin: 0, marginBottom: 8, lineHeight: 1.3, letterSpacing: "-.02em" }}>
           {post.title}

@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import type { CreatorProfileResponse, PostResponse, StitchResponse } from "@/lib/types/api";
+import type { CreatorProfileResponse, PostResponse, StitchResponse, LiveSessionResponse } from "@/lib/types/api";
 import { apiClient, ApiError } from "@/lib/api/client";
 import CreatorHeader from "@/components/public/CreatorHeader";
 import PostListItem from "@/components/public/PostListItem";
@@ -22,6 +22,7 @@ export default function CreatorProfilePage() {
   const [creator, setCreator] = useState<CreatorProfileResponse | null>(null);
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [stitches, setStitches] = useState<StitchResponse[]>([]);
+  const [liveSession, setLiveSession] = useState<LiveSessionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("posts");
@@ -36,6 +37,11 @@ export default function CreatorProfilePage() {
       ]);
       setCreator(creatorData);
       setPosts(postsData);
+      try {
+        const live = await apiClient.get<LiveSessionResponse[]>("/api/live/active");
+        const creatorLive = live.find((s) => s.creatorId === creatorId) ?? null;
+        setLiveSession(creatorLive);
+      } catch { setLiveSession(null); }
       try {
         const stitchData = await apiClient.get<StitchResponse[]>(
           `/api/stitches?creatorId=${encodeURIComponent(creatorId)}`
@@ -81,6 +87,22 @@ export default function CreatorProfilePage() {
     <div className="page-wrap-wide">
       {error && <div style={{ marginBottom: 20 }}><ErrorBanner message={error} onRetry={fetchData} /></div>}
       {creator && <CreatorHeader creator={creator} creatorId={creatorId} firstPostId={firstPostId} />}
+
+      {liveSession && (
+        <Link href={`/live/${encodeURIComponent(liveSession.id)}`} style={{ textDecoration: "none", display: "block", marginBottom: 24 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "16px 20px", background: "linear-gradient(135deg, #dc2626 0%, #991b1b 100%)", borderRadius: "var(--radius)", boxShadow: "0 4px 16px rgba(220,38,38,.3)", cursor: "pointer" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#fff", display: "inline-block" }} />
+              <span style={{ fontSize: 13, fontWeight: 800, color: "#fff", letterSpacing: ".05em" }}>LIVE NOW</span>
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginBottom: 2 }}>{liveSession.title}</div>
+              {liveSession.description && <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)" }}>{liveSession.description}</div>}
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "rgba(255,255,255,.9)", flexShrink: 0 }}>Watch &amp; Whisper →</div>
+          </div>
+        </Link>
+      )}
 
       {creator && (
         <div>

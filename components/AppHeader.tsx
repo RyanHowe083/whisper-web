@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
 import { getAuthState, clearAuthState } from "@/lib/identity/auth";
+import NotificationBell from "@/components/NotificationBell";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
+import type { AuthState } from "@/lib/identity/auth";
 
 function subscribe(cb: () => void) {
   window.addEventListener("storage", cb);
@@ -19,6 +21,17 @@ function getSnap(): DevIdentity {
 }
 function getServerSnap(): DevIdentity { return cachedId; }
 
+const NULL_AUTH: AuthState = { token: null, userId: null, creatorId: null, role: null };
+let cachedAuth: AuthState = NULL_AUTH;
+function getAuthSnap(): AuthState {
+  const n = getAuthState();
+  if (n.token !== cachedAuth.token || n.userId !== cachedAuth.userId || n.creatorId !== cachedAuth.creatorId || n.role !== cachedAuth.role) {
+    cachedAuth = n;
+  }
+  return cachedAuth;
+}
+function getAuthServerSnap(): AuthState { return NULL_AUTH; }
+
 const NAV_LINK = (active: boolean) => ({
   fontSize: 14, fontWeight: active ? 700 : 500,
   color: active ? "var(--purple)" : "var(--slate)",
@@ -30,12 +43,13 @@ const NAV_LINK = (active: boolean) => ({
 export default function AppHeader() {
   const pathname = usePathname();
   const identity = useSyncExternalStore(subscribe, getSnap, getServerSnap);
-  const { token } = getAuthState();
+  const auth = useSyncExternalStore(subscribe, getAuthSnap, getAuthServerSnap);
 
   const isStudio = pathname.startsWith("/creator");
   const isHost = pathname.startsWith("/host");
   const homeHref = identity.userId ? "/home" : "/";
-  const isAuthenticated = !!(token || identity.userId);
+  const isAuthenticated = !!(auth.token || identity.userId);
+  const isCreatorUser = auth.role === "CREATOR" || !!identity.creatorId || !!auth.creatorId;
 
   return (
     <header style={{
@@ -67,7 +81,7 @@ export default function AppHeader() {
               <Link href="/search" style={NAV_LINK(pathname.startsWith("/search"))}>Find Creators</Link>
             </nav>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-              <Link href="/creator" style={{
+              <Link href={isCreatorUser ? "/creator" : "/onboarding/creator"} style={{
                 display: "inline-flex", alignItems: "center", gap: 6,
                 fontSize: 13, fontWeight: 600, color: "var(--slate)",
                 padding: "6px 14px", borderRadius: "var(--radius-pill)",
@@ -75,7 +89,7 @@ export default function AppHeader() {
                 textDecoration: "none", transition: "all var(--fast)", flexShrink: 0,
                 boxShadow: "var(--shadow-sm)",
               }}>
-                Creator Studio
+                {isCreatorUser ? "Creator Studio" : "Become a Creator"}
               </Link>
               {!isAuthenticated ? (
                 <>
@@ -83,10 +97,13 @@ export default function AppHeader() {
                   <Link href="/register" className="btn btn-primary btn-sm" style={{ fontSize: 13 }}>Join</Link>
                 </>
               ) : (
-                <button onClick={() => { clearAuthState(); window.dispatchEvent(new Event("storage")); window.location.href = "/"; }}
-                  style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", background: "none", border: "none", cursor: "pointer", padding: "6px 10px", borderRadius: "var(--radius-pill)" }}>
-                  Sign Out
-                </button>
+                <>
+                  <NotificationBell />
+                  <button onClick={() => { clearAuthState(); window.dispatchEvent(new Event("storage")); window.location.href = "/"; }}
+                    style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", background: "none", border: "none", cursor: "pointer", padding: "6px 10px", borderRadius: "var(--radius-pill)" }}>
+                    Sign Out
+                  </button>
+                </>
               )}
             </div>
           </>

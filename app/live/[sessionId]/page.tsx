@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { LiveSessionResponse } from "@/lib/types/api";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import StreamViewer from "@/components/live/StreamViewer";
 
 export default function FanLiveSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -77,6 +78,12 @@ export default function FanLiveSessionPage() {
           <a href={session.externalStreamUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
             Open External Stream ↗
           </a>
+        </div>
+      )}
+
+      {isLive && !session.externalStreamUrl && (
+        <div style={{ marginBottom: 28 }}>
+          <StreamViewer sessionId={sessionId} />
         </div>
       )}
 

@@ -17,7 +17,10 @@ export default function PublicClipPage() {
 
   useEffect(() => {
     apiClient.get<ClipResponse>(`/api/clips/${clipId}`)
-      .then(setClip)
+      .then((data) => {
+        setClip(data);
+        apiClient.post(`/api/clips/${clipId}/view`, {}).catch(() => {});
+      })
       .catch(() => setError("Clip not found or not publicly available."))
       .finally(() => setLoading(false));
   }, [clipId]);

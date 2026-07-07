@@ -76,6 +76,7 @@ export interface PostCreateRequest {
 export interface AuthResponse {
   token: string;
   userId: string;
+  creatorId: string | null;
   role: string;
 }
 
@@ -150,9 +151,37 @@ export interface CircleResponse {
 export interface CircleMemberResponse {
   membershipId: string;
   userId: string;
+  displayName: string | null;
+  avatarUrl: string | null;
   role: string;
   status: string;
   joinedAt: string;
+}
+
+export interface FanCircleResponse {
+  circleId: string;
+  creatorId: string;
+  name: string;
+  description: string | null;
+  coverImageUrl: string | null;
+  active: boolean;
+  joinedAt: string;
+}
+
+export interface CircleResponseItem {
+  id: string;
+  circleId: string;
+  postId: string | null;
+  fanIdentityId: string | null;
+  message: string;
+  visibilityMode: string;
+  createdAt: string;
+}
+
+export interface FanSummaryResponse {
+  userId: string;
+  displayName: string | null;
+  avatarUrl: string | null;
 }
 
 export interface LiveSessionResponse {
@@ -188,5 +217,87 @@ export interface ClipResponse {
   thumbnailUrl: string | null;
   createdAt: string;
   publishedAt: string | null;
+}
+
+export interface EntitlementResponse {
+  id: string;
+  userId: string;
+  type: string;
+  resourceId: string | null;
+  status: string;
+  grantedAt: string;
+  expiresAt: string | null;
+}
+
+export interface UploadUrlResponse {
+  uploadUrl: string;
+  publicUrl: string;
+}
+
+export interface ClipPerformanceResponse {
+  clipId: string;
+  totalViews: number;
+  uniqueViewerCount: number;
+  shareCount: number;
+}
+
+export interface ClipperAssignmentResponse {
+  creatorId: string;
+  creatorDisplayName: string | null;
+  creatorAvatarUrl: string | null;
+  role: string;
+  active: boolean;
+}
+
+export interface UploadMediaResponse {
+  publicUrl: string;
+}
+
+export interface ViewerCountResponse {
+  sessionId: string;
+  viewerCount: number;
+}
+
+export interface ModerationFlagItem {
+  id: string;
+  contentId: string;
+  contentType: string;
+  reportedBy: string;
+  reason: string;
+  status: string;
+  notes: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationResponse {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  relatedEntityType: string | null;
+  relatedEntityId: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface UnreadCountResponse {
+  unreadCount: number;
+}
+
+export interface MediaAssetResponse {
+  assetId: string;
+  uploadUrl: string;
+  publicUrl: string;
+}
+
+export interface UserSummaryResponse {
+  id: string;
+  email: string;
+  role: string;
+  suspended: boolean;
+  emailVerified: boolean;
+  createdAt: string;
 }
 

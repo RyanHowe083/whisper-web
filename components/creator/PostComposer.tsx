@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { PostCreateRequest, PostResponse } from "@/lib/types/api";
+import type { PostCreateRequest, PostResponse, UploadMediaResponse } from "@/lib/types/api";
 
 interface PostComposerProps {
   onCreated: (post: PostResponse) => void;
@@ -14,19 +14,63 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaPreview, setMediaPreview] = useState<string | null>(null);
+  const [mediaType, setMediaType] = useState<"image" | "video" | null>(null);
+  const [uploading, setUploading] = useState(false);
 
-  const canSubmit =
-    title.trim().length > 0 && content.trim().length > 0 && !submitting;
+  const canSubmit = title.trim().length > 0 && content.trim().length > 0 && !submitting && !uploading;
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isVideo = file.type.startsWith("video/");
+    const isImage = file.type.startsWith("image/");
+    if (!isVideo && !isImage) {
+      setError("Only image or video files are accepted.");
+      return;
+    }
+    setMediaFile(file);
+    setMediaType(isVideo ? "video" : "image");
+    setMediaPreview(URL.createObjectURL(file));
+    setError(null);
+  };
+
+  const removeMedia = () => {
+    setMediaFile(null);
+    setMediaPreview(null);
+    setMediaType(null);
+  };
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setSubmitting(true);
     setError(null);
     try {
-      const body: PostCreateRequest = { title: title.trim(), content: content.trim() };
-      const created = await apiClient.post<PostResponse>("/api/creator/posts", body);
+      const created = await apiClient.post<PostResponse>("/api/creator/posts", {
+        title: title.trim(),
+        content: content.trim(),
+      } as PostCreateRequest);
+
+      if (mediaFile) {
+        setUploading(true);
+        try {
+          const uploaded = await apiClient.upload<UploadMediaResponse>(
+            `/api/creator/posts/${created.id}/media`,
+            mediaFile,
+            "file"
+          );
+          created.mediaUrl = uploaded.publicUrl;
+        } catch {
+          // media upload failed — post still created
+        } finally {
+          setUploading(false);
+        }
+      }
+
       setTitle("");
       setContent("");
+      removeMedia();
       onCreated(created);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to create post.");
@@ -39,6 +83,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
     setTitle("");
     setContent("");
     setError(null);
+    removeMedia();
     if (onCancel) onCancel();
   };
 
@@ -54,15 +99,55 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
           <label className="field-label">Title</label>
           <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's this post about?" className="field-input" />
         </div>
-        <div style={{ marginBottom: 18 }}>
+        <div style={{ marginBottom: 14 }}>
           <label className="field-label">Content</label>
           <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={5} placeholder="Write something your audience can whisper about…" className="field-textarea" />
         </div>
+        <div style={{ marginBottom: 18 }}>
+          <div className="field-label" style={{ marginBottom: 8 }}>Media (optional)</div>
+          {mediaPreview ? (
+            <div style={{ position: "relative", display: "inline-block", maxWidth: "100%" }}>
+              {mediaType === "video" ? (
+                <video src={mediaPreview} controls style={{ maxWidth: "100%", maxHeight: 200, borderRadius: "var(--radius-sm)", display: "block" }} />
+              ) : (
+                <img src={mediaPreview} alt="preview" style={{ maxWidth: "100%", maxHeight: 200, borderRadius: "var(--radius-sm)", display: "block" }} />
+              )}
+              <button
+                onClick={removeMedia}
+                type="button"
+                style={{ position: "absolute", top: 6, right: 6, background: "rgba(0,0,0,.65)", border: "none", borderRadius: "50%", width: 26, height: 26, cursor: "pointer", color: "#fff", fontSize: 16, lineHeight: "26px", textAlign: "center" as const, padding: 0 }}
+              >×</button>
+            </div>
+          ) : (
+            <div style={{ position: "relative", display: "inline-flex" }}>
+              <span
+                className="btn btn-ghost btn-sm"
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, pointerEvents: "none" }}
+              >
+                📎 Attach Image or Video
+              </span>
+              <input
+                type="file"
+                accept="image/*,video/*"
+                onChange={handleFileChange}
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  opacity: 0,
+                  cursor: "pointer",
+                  width: "100%",
+                  height: "100%",
+                  fontSize: 0,
+                }}
+              />
+            </div>
+          )}
+        </div>
         <div style={{ display: "flex", gap: 10 }}>
           <button onClick={handleSubmit} disabled={!canSubmit} className="btn btn-primary" style={{ flex: 1 }}>
-            {submitting ? "Publishing…" : "Publish Post"}
+            {uploading ? "Uploading…" : submitting ? "Publishing…" : "Publish Post"}
           </button>
-          <button onClick={handleCancel} className="btn btn-ghost">Cancel</button>
+          <button onClick={handleCancel} className="btn btn-ghost" type="button">Cancel</button>
         </div>
       </div>
     </div>

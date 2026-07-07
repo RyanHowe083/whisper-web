@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
 import type { CreatorProfileResponse } from "@/lib/types/api";
 import AvatarDisplay from "@/components/AvatarDisplay";
-import { getDevIdentity } from "@/lib/identity/dev-identity";
+import { isCreator } from "@/lib/identity/auth";
 
 const NAV_ITEMS = [
   { href: "/creator/inbox", icon: "📬", label: "Inbox" },
@@ -21,15 +21,21 @@ const NAV_ITEMS = [
 
 export default function StudioSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [profile, setProfile] = useState<CreatorProfileResponse | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setFailed(false);
     apiClient.get<CreatorProfileResponse>("/api/creator/profile")
       .then(setProfile)
-      .catch(() => setFailed(true));
-  }, []);
+      .catch(() => {
+        if (!isCreator()) {
+          router.replace("/onboarding");
+        } else {
+          setFailed(true);
+        }
+      });
+  }, [router]);
 
   return (
     <aside className="studio-sidebar">
@@ -49,13 +55,10 @@ export default function StudioSidebar() {
               </div>
             </div>
           </div>
-        ) : failed && process.env.NODE_ENV === "development" ? (
+        ) : failed ? (
           <div style={{ padding: "10px 12px", background: "var(--canvas)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", marginBottom: 8 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--danger)", marginBottom: 4 }}>Creator identity not set</div>
-            <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.5 }}>
-              X-Creator-Id: {getDevIdentity().creatorId ?? "not set"}
-            </div>
-            <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>Use the dev panel to load demo identity.</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--danger)", marginBottom: 4 }}>Could not load profile</div>
+            <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.5 }}>Check your connection and try refreshing.</div>
           </div>
         ) : (
           <div style={{ height: 36, background: "var(--canvas)", borderRadius: "var(--radius-sm)", marginBottom: 8 }} />
