@@ -9,9 +9,10 @@ import type { WhisperResponse, WhisperCreateRequest, FanIdentityResponse } from 
 interface WhisperComposerProps {
   creatorId: string;
   postId: string;
+  onSent?: () => void;
 }
 
-export default function WhisperComposer({ creatorId, postId }: WhisperComposerProps) {
+export default function WhisperComposer({ creatorId, postId, onSent }: WhisperComposerProps) {
   const [message, setMessage] = useState("");
   const [identityMode, setIdentityMode] = useState("ANONYMOUS");
   const [submitting, setSubmitting] = useState(false);
@@ -35,6 +36,7 @@ export default function WhisperComposer({ creatorId, postId }: WhisperComposerPr
       const body: WhisperCreateRequest = { postId, message: message.trim() };
       await apiClient.post<WhisperResponse>(`/api/creators/${encodeURIComponent(creatorId)}/whispers`, body);
       setSent(true);
+      onSent?.();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to send whisper.");
     } finally {
@@ -48,7 +50,7 @@ export default function WhisperComposer({ creatorId, postId }: WhisperComposerPr
         <div style={{ fontSize: 40, marginBottom: 16 }}>✓</div>
         <h3 style={{ fontSize: 20, fontWeight: 800, color: "var(--success)", marginBottom: 8, letterSpacing: "-.02em" }}>Whisper sent</h3>
         <p style={{ fontSize: 14, color: "var(--slate)", marginBottom: 28, lineHeight: 1.6 }}>
-          Only the creator can see it. Your identity stays yours.
+          The creator can see who sent it. Other fans cannot. If answered publicly, your identity stays hidden.
         </p>
         <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" as const }}>
           <Link href="/inbox" className="btn btn-primary btn-sm">View My Inbox</Link>
@@ -62,7 +64,7 @@ export default function WhisperComposer({ creatorId, postId }: WhisperComposerPr
     <div className="card" style={{ overflow: "hidden" }}>
       <div style={{ padding: "20px 24px 16px", borderBottom: "1px solid var(--border)" }}>
         <h3 style={{ fontSize: 16, fontWeight: 800, color: "var(--ink)", margin: 0, marginBottom: 4, letterSpacing: "-.02em" }}>Send a Whisper</h3>
-        <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>Private. Only the creator will see it.</p>
+        <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>Private to the creator. Other fans cannot see this.</p>
       </div>
 
       <div style={{ padding: "20px 24px 24px" }}>

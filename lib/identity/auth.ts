@@ -2,6 +2,17 @@ const TOKEN_KEY = "whisper_auth_token";
 const USER_ID_KEY = "whisper_auth_user_id";
 const CREATOR_ID_KEY = "whisper_auth_creator_id";
 const ROLE_KEY = "whisper_auth_role";
+const COOKIE_TOKEN = "whisper_token";
+const COOKIE_ROLE = "whisper_role";
+
+function setCookie(name: string, value: string | null) {
+  if (typeof document === "undefined") return;
+  if (value) {
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; SameSite=Lax`;
+  } else {
+    document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+  }
+}
 
 export interface AuthState {
   token: string | null;
@@ -34,6 +45,8 @@ export function setAuthState(token: string, userId: string, creatorId?: string |
   } else {
     localStorage.removeItem(ROLE_KEY);
   }
+  setCookie(COOKIE_TOKEN, token);
+  setCookie(COOKIE_ROLE, role ?? null);
 }
 
 export function clearAuthState(): void {
@@ -42,6 +55,8 @@ export function clearAuthState(): void {
   localStorage.removeItem(USER_ID_KEY);
   localStorage.removeItem(CREATOR_ID_KEY);
   localStorage.removeItem(ROLE_KEY);
+  setCookie(COOKIE_TOKEN, null);
+  setCookie(COOKIE_ROLE, null);
 }
 
 export function isAuthenticated(): boolean {

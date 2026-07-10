@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import type { PostResponse } from "@/lib/types/api";
 import { apiClient, ApiError } from "@/lib/api/client";
 import PostComposer from "@/components/creator/PostComposer";
@@ -10,6 +11,7 @@ import EmptyState from "@/components/EmptyState";
 import TimeDisplay from "@/components/TimeDisplay";
 
 export default function CreatorPostsPage() {
+  const router = useRouter();
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +39,8 @@ export default function CreatorPostsPage() {
     setShowComposer(false);
   };
 
-  const handleTogglePublish = async (post: PostResponse) => {
+  const handleTogglePublish = async (e: React.MouseEvent, post: PostResponse) => {
+    e.stopPropagation();
     const path = post.published
       ? `/api/creator/posts/${post.id}/unpublish`
       : `/api/creator/posts/${post.id}/publish`;
@@ -79,13 +82,21 @@ export default function CreatorPostsPage() {
       {error && <div style={{ marginBottom: 20 }}><ErrorBanner message={error} onRetry={fetchPosts} /></div>}
 
       {posts.length === 0 && !error && !showComposer && (
-        <EmptyState message="No posts yet." sub="Create your first post to start accepting whispers from fans." />
+        <EmptyState message="No posts yet." sub="Create your first post to start accepting private replies." />
       )}
 
       {posts.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column" as const, gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column" as const, gap: 24 }}>
           {posts.map((post) => (
-            <div key={post.id} className="card-surface" style={{ padding: "20px 24px" }}>
+            <div
+              key={post.id}
+              className="card-surface"
+              style={{ padding: "20px 24px", cursor: "pointer" }}
+              onClick={() => router.push(`/creator/posts/${encodeURIComponent(post.id)}`)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === "Enter" && router.push(`/creator/posts/${encodeURIComponent(post.id)}`)}
+            >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6, flexWrap: "wrap" as const }}>
@@ -98,9 +109,16 @@ export default function CreatorPostsPage() {
                 </div>
                 <div style={{ display: "flex", flexDirection: "column" as const, alignItems: "flex-end", gap: 8, flexShrink: 0 }}>
                   <TimeDisplay iso={post.createdAt} />
-                  <button onClick={() => handleTogglePublish(post)} className={`btn btn-sm ${post.published ? "btn-ghost" : "btn-secondary"}`} style={{ color: post.published ? "var(--danger)" : "var(--success)" }}>
+                  <button
+                    onClick={(e) => handleTogglePublish(e, post)}
+                    className={`btn btn-sm ${post.published ? "btn-ghost" : "btn-secondary"}`}
+                    style={{ color: post.published ? "var(--danger)" : "var(--success)" }}
+                  >
                     {post.published ? "Unpublish" : "Publish"}
                   </button>
+                  <span style={{ fontSize: 12, color: "var(--purple)", fontWeight: 500 }}>
+                    View replies →
+                  </span>
                 </div>
               </div>
             </div>

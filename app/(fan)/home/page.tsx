@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useState, useCallback, useSyncExternalStore } from "react";
-import Link from "next/link";
-import { apiClient, ApiError } from "@/lib/api/client";
+import { useEffect, useState, useCallback, useSyncExternalStore, useRef } from "react";import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { apiClient } from "@/lib/api/client";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
-import type { FanInboxItemResponse, StitchResponse, CreatorProfileResponse, PostResponse } from "@/lib/types/api";
+import type { FeedItemResponse, FanInboxItemResponse, FollowStatusResponse, FeedPageResponse } from "@/lib/types/api";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import StitchedItem from "@/components/public/StitchedItem";
 import TimeDisplay from "@/components/TimeDisplay";
-import StatusBadge from "@/components/StatusBadge";
 import AvatarDisplay from "@/components/AvatarDisplay";
+import FollowButton from "@/components/FollowButton";
+
+const FEED_LIMIT = 20;
 
 function subscribe(cb: () => void) {
   window.addEventListener("storage", cb);
@@ -24,158 +25,292 @@ function getSnap(): DevIdentity {
 }
 function getServerSnap(): DevIdentity { return cachedId; }
 
-function SummaryCard({ count, label, chipClass }: { count: number; label: string; chipClass: string }) {
+function FeedCard({
+  item,
+  initialFollowing,
+  onFollowChange,
+}: {
+  item: FeedItemResponse;
+  initialFollowing: boolean;
+  onFollowChange?: (creatorId: string, following: boolean) => void;
+}) {
+  const router = useRouter();
+  const isLive = item.itemType === "LIVE_SESSION";
+  const isStitch = item.itemType === "PUBLIC_STITCH";
+  const impressionFired = useRef(false);
+
+  useEffect(() => {
+    if (impressionFired.current || !item.itemId || !item.creatorId) return;
+    impressionFired.current = true;
+    apiClient.post("/api/fan/feed/impressions", {
+      itemType: item.itemType,
+      itemId: item.itemId,
+      creatorId: item.creatorId,
+      feedSource: "HOME",
+    }).catch(() => {});
+  }, []);
+
+  const handleCardClick = () => {
+    if (item.destinationUrl) router.push(item.destinationUrl);
+  };
+
   return (
-    <div style={{ flex: 1, minWidth: 120, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)", padding: "20px 18px", boxShadow: "var(--shadow-sm)", textAlign: "center" as const }}>
-      <div style={{ fontSize: 32, fontWeight: 800, color: "var(--ink)", letterSpacing: "-.04em", lineHeight: 1, marginBottom: 6 }}>{count}</div>
-      <span className={chipClass}>{label}</span>
+    <div
+      className="card"
+      style={{ overflow: "hidden", cursor: item.destinationUrl ? "pointer" : "default" }}
+      onClick={handleCardClick}
+    >
+      {isLive && (
+        <div style={{ height: 4, background: "linear-gradient(90deg, #dc2626, #991b1b)" }} />
+      )}
+      {item.promoted && (
+        <div style={{ height: 4, background: "linear-gradient(90deg, var(--purple), var(--glow-violet))" }} />
+      )}
+      <div style={{ padding: "18px 20px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <AvatarDisplay
+              name={item.creatorDisplayName ?? "?"}
+              avatarUrl={item.creatorAvatarUrl}
+              size={36}
+              borderRadius="var(--radius-sm)"
+            />
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>
+                {item.creatorDisplayName}
+              </div>
+              {item.rankReasonLabel && (
+                <div style={{ fontSize: 11, color: isLive ? "var(--danger)" : "var(--muted)", fontWeight: isLive ? 700 : 400 }}>
+                  {isLive && "🔴 "}{item.rankReasonLabel}
+                </div>
+              )}
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>
+            {item.promoted && (
+              <span style={{ fontSize: 10, fontWeight: 700, color: "var(--purple)", background: "var(--soft-lavender)", padding: "2px 8px", borderRadius: "var(--radius-pill)", letterSpacing: ".05em" }}>
+                PROMOTED
+              </span>
+            )}
+            <TimeDisplay iso={item.createdAt} />
+          </div>
+        </div>
+
+        {item.title && (
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ink)", margin: "0 0 6px", letterSpacing: "-.02em", lineHeight: 1.3 }}>
+            {item.title}
+          </h3>
+        )}
+        {item.previewText && !isStitch && (
+          <p style={{ fontSize: 14, color: "var(--slate)", margin: "0 0 14px", lineHeight: 1.55, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+            {item.previewText}
+          </p>
+        )}
+        {isStitch && (
+          <div style={{ padding: "8px 12px", background: "var(--signal-gradient)", borderRadius: "var(--radius-sm)", marginBottom: 14, borderLeft: "3px solid var(--purple)" }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "var(--purple)", marginBottom: 4 }}>PUBLIC ANSWER</div>
+            <p style={{ fontSize: 13, color: "var(--ink)", margin: 0, lineHeight: 1.5 }}>{item.previewText}</p>
+          </div>
+        )}
+
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }} onClick={(e) => e.stopPropagation()}>
+            {item.destinationUrl && (
+              <Link href={item.destinationUrl} className={`btn btn-sm ${isLive ? "btn-primary" : "btn-secondary"}`}>
+                {item.actionLabel ?? "View"}
+              </Link>
+            )}
+            {item.creatorId && (
+              <FollowButton creatorId={item.creatorId} initialFollowing={initialFollowing} compact onFollowChange={onFollowChange} />
+            )}
+          </div>
+      </div>
+    </div>
+  );
+}
+
+function RecentWhispersSummary({ userId }: { userId: string }) {
+  const [inbox, setInbox] = useState<FanInboxItemResponse[]>([]);
+  useEffect(() => {
+    apiClient.get<FanInboxItemResponse[]>("/api/fan/inbox").then(setInbox).catch(() => {});
+  }, [userId]);
+
+  if (inbox.length === 0) return null;
+  const waiting = inbox.filter((i) => i.status === "CREATED").length;
+  const replied = inbox.filter((i) => i.status === "REPLIED").length;
+
+  return (
+    <div className="card" style={{ padding: "16px 20px", marginBottom: 24 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>My Whispers</span>
+        <Link href="/inbox" style={{ fontSize: 12, color: "var(--purple)", fontWeight: 600 }}>View all →</Link>
+      </div>
+      <div style={{ display: "flex", gap: 12 }}>
+        {waiting > 0 && <span className="chip chip-new">{waiting} waiting</span>}
+        {replied > 0 && <span className="chip chip-replied">{replied} replied</span>}
+        <span className="chip">{inbox.length} total</span>
+      </div>
     </div>
   );
 }
 
 export default function HomeFanPage() {
   const identity = useSyncExternalStore(subscribe, getSnap, getServerSnap);
-  const [inbox, setInbox] = useState<FanInboxItemResponse[]>([]);
-  const [stitches, setStitches] = useState<StitchResponse[]>([]);
-  const [creator, setCreator] = useState<CreatorProfileResponse | null>(null);
-  const [posts, setPosts] = useState<PostResponse[]>([]);
+  const [feed, setFeed] = useState<FeedItemResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [followedCreatorIds, setFollowedCreatorIds] = useState<Set<string>>(new Set());
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    const results = await Promise.allSettled([
-      identity.userId ? apiClient.get<FanInboxItemResponse[]>("/api/fan/inbox") : Promise.resolve([]),
-      apiClient.get<StitchResponse[]>("/api/stitches"),
-      identity.creatorId ? apiClient.get<CreatorProfileResponse>(`/api/creators/${encodeURIComponent(identity.creatorId)}`) : Promise.resolve(null),
-      identity.creatorId ? apiClient.get<PostResponse[]>(`/api/creators/${encodeURIComponent(identity.creatorId)}/posts`) : Promise.resolve([]),
-    ]);
-    if (results[0].status === "fulfilled") setInbox((results[0].value as FanInboxItemResponse[]) ?? []);
-    if (results[1].status === "fulfilled") setStitches(((results[1].value as StitchResponse[]) ?? []).slice(0, 3));
-    if (results[2].status === "fulfilled" && results[2].value) setCreator(results[2].value as CreatorProfileResponse);
-    if (results[3].status === "fulfilled") setPosts(((results[3].value as PostResponse[]) ?? []).slice(0, 3));
-    setLoading(false);
+  useEffect(() => {
+    if (!identity.userId) return;
+    apiClient.get<FollowStatusResponse[]>("/api/fan/following")
+      .then((follows) => setFollowedCreatorIds(new Set(follows.map((f) => f.creatorId))))
+      .catch(() => {});
+  }, [identity.userId]);
+
+  const fetchFeed = useCallback(async (cursor?: string, append = false) => {
+    if (!identity.userId) {
+      setLoading(false);
+      return;
+    }
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+    try {
+      const url = `/api/fan/feed?limit=${FEED_LIMIT}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+      const response = await fetch(
+        (process.env.NEXT_PUBLIC_API_BASE_URL ?? "") + url,
+        {
+          headers: {
+            "Content-Type": "application/json",
+            ...(typeof window !== "undefined" && localStorage.getItem("whisper_auth_token")
+              ? { Authorization: `Bearer ${localStorage.getItem("whisper_auth_token")}` }
+              : {}),
+            ...(process.env.NODE_ENV === "development" && identity.userId
+              ? { "X-User-Id": identity.userId }
+              : {}),
+            ...(process.env.NODE_ENV === "development" && identity.creatorId
+              ? { "X-Creator-Id": identity.creatorId }
+              : {}),
+          },
+        }
+      );
+      if (!response.ok) throw new Error("Feed fetch failed");
+      const data: FeedPageResponse = await response.json();
+      const nc = data.nextCursor ?? null;
+      setNextCursor(nc);
+      if (append) {
+        setFeed((prev) => [...prev, ...(data.items ?? [])]);
+      } else {
+        setFeed(data.items ?? []);
+      }
+    } catch {
+      if (!append) setFeed([]);
+    } finally {
+      if (append) setLoadingMore(false);
+      else setLoading(false);
+    }
   }, [identity.userId, identity.creatorId]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => { fetchFeed(); }, [fetchFeed]);
+
+  const handleLoadMore = () => {
+    if (nextCursor) fetchFeed(nextCursor, true);
+  };
+
+  const handleFollowChange = useCallback((creatorId: string, following: boolean) => {
+    setFollowedCreatorIds(prev => {
+      const next = new Set(prev);
+      if (following) next.add(creatorId); else next.delete(creatorId);
+      return next;
+    });
+    fetchFeed();
+  }, [fetchFeed]);
 
   if (loading) return <LoadingSpinner />;
 
-  const waiting = inbox.filter((i) => i.status === "CREATED").length;
-  const replied = inbox.filter((i) => i.status === "REPLIED").length;
-  const publicAnswers = inbox.filter((i) => i.status === "STITCHED").length;
+  if (!identity.userId) {
+    return (
+      <div style={{ maxWidth: 520, margin: "80px auto", padding: "0 24px", textAlign: "center" }}>
+        <div style={{ fontSize: 48, marginBottom: 20 }}>🔒</div>
+        <h1 style={{ fontSize: 26, fontWeight: 800, color: "var(--ink)", marginBottom: 12 }}>Sign in to see your feed</h1>
+        <p style={{ fontSize: 15, color: "var(--muted)", marginBottom: 28, lineHeight: 1.65 }}>
+          Your home feed shows content from creators you follow and engage with.
+        </p>
+        <Link href="/login" className="btn btn-primary">Sign in</Link>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ maxWidth: "var(--content-wide)", margin: "0 auto", padding: "40px 24px" }}>
-      <div style={{ marginBottom: 36 }}>
-        <h1 style={{ fontSize: "clamp(26px,4vw,36px)", fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 6 }}>
-          My Whispers
+    <div style={{ maxWidth: "var(--content-wide)", margin: "0 auto", padding: "32px 24px" }}>
+      <div style={{ marginBottom: 24 }}>
+        <h1 style={{ fontSize: "clamp(22px,3.5vw,30px)", fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 4 }}>
+          Home
         </h1>
-        <p style={{ fontSize: 15, color: "var(--muted)" }}>Your private messages and creator responses.</p>
+        <p style={{ fontSize: 14, color: "var(--muted)" }}>
+          Posts from people you follow, suggested content, and active posts.
+        </p>
       </div>
 
-      {inbox.length > 0 && (
-        <div style={{ display: "flex", gap: 12, marginBottom: 36, flexWrap: "wrap" as const }}>
-          <SummaryCard count={waiting} label="Waiting" chipClass="chip chip-new" />
-          <SummaryCard count={replied} label="Replied" chipClass="chip chip-replied" />
-          <SummaryCard count={publicAnswers} label="Answered Publicly" chipClass="chip chip-public" />
-          <SummaryCard count={inbox.length} label="Total Sent" chipClass="chip" />
-        </div>
-      )}
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: 28, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 24, alignItems: "start" }}>
         <div>
-          {inbox.length === 0 ? (
-            <div className="card" style={{ padding: "40px 28px", textAlign: "center" as const }}>
-              <div style={{ fontSize: 36, marginBottom: 14 }}>🔒</div>
-              <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--ink)", marginBottom: 8 }}>No whispers yet</h3>
-              <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 20 }}>Find a creator and send your first private Whisper.</p>
-              {creator && (
-                <Link href={`/c/${encodeURIComponent(creator.id)}`} className="btn btn-primary">
-                  Visit {creator.displayName}
-                </Link>
-              )}
+          {feed.length === 0 ? (
+            <div className="card" style={{ padding: "48px 28px", textAlign: "center" }}>
+              <div style={{ fontSize: 40, marginBottom: 16 }}>✨</div>
+              <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--ink)", marginBottom: 8 }}>Your feed is empty</h3>
+              <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 20, lineHeight: 1.6 }}>
+                Follow people and reply to posts to see their content here.
+              </p>
+              <Link href="/search" className="btn btn-primary btn-sm">Find creators</Link>
             </div>
           ) : (
-            <div className="card-surface" style={{ overflow: "hidden" }}>
-              <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <h2 style={{ fontSize: 15, fontWeight: 700, color: "var(--ink)", margin: 0 }}>Recent Whispers</h2>
-                <Link href="/inbox" style={{ fontSize: 13, color: "var(--purple)", fontWeight: 600 }}>View all →</Link>
+            <>
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                {feed.map((item) => (
+                  <FeedCard
+                    key={`${item.itemType}-${item.itemId}`}
+                    item={item}
+                    initialFollowing={item.creatorId ? followedCreatorIds.has(item.creatorId) : false}
+                    onFollowChange={handleFollowChange}
+                  />
+                ))}
               </div>
-              {inbox.slice(0, 5).map((item) => (
-                <Link key={item.whisperId} href="/inbox" style={{ display: "block", padding: "14px 20px", borderBottom: "1px solid var(--border)", textDecoration: "none" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      {item.creatorDisplayName && <span style={{ fontSize: 12, fontWeight: 700, color: "var(--purple)" }}>{item.creatorDisplayName}</span>}
-                      <StatusBadge status={item.status} />
-                    </div>
-                    <TimeDisplay iso={item.createdAt} />
-                  </div>
-                  <p style={{ fontSize: 14, color: "var(--slate)", margin: 0, lineHeight: 1.4, display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical" as const, overflow: "hidden" }}>
-                    {item.message}
-                  </p>
-                </Link>
-              ))}
-            </div>
-          )}
-
-          {stitches.length > 0 && (
-            <div style={{ marginTop: 28 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                <h2 style={{ fontSize: 15, fontWeight: 700, color: "var(--ink)", margin: 0 }}>Recent Public Answers</h2>
-                {creator && <Link href={`/c/${encodeURIComponent(creator.id)}/stitched`} style={{ fontSize: 13, color: "var(--purple)", fontWeight: 600 }}>View all →</Link>}
-              </div>
-              <div style={{ display: "flex", flexDirection: "column" as const, gap: 14 }}>
-                {stitches.map((s) => <StitchedItem key={s.id} stitch={s} creatorId={creator?.id} />)}
-              </div>
-            </div>
+              {nextCursor && (
+                <div style={{ textAlign: "center", marginTop: 24 }}>
+                  <button
+                    onClick={handleLoadMore}
+                    disabled={loadingMore}
+                    className="btn btn-secondary"
+                    style={{ minWidth: 140 }}
+                  >
+                    {loadingMore ? "Loading…" : "Load more"}
+                  </button>
+                </div>
+              )}
+              {!nextCursor && feed.length > 0 && (
+                <p style={{ textAlign: "center", marginTop: 20, fontSize: 13, color: "var(--faint)" }}>
+                  You're all caught up.
+                </p>
+              )}
+            </>
           )}
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column" as const, gap: 16 }}>
-          {creator && (
-            <div className="card" style={{ overflow: "visible" }}>
-              <div style={{ height: 60, background: creator.coverImageUrl ? `url(${creator.coverImageUrl}) center/cover no-repeat` : "var(--hero-gradient)", borderRadius: "var(--radius-lg) var(--radius-lg) 0 0", overflow: "hidden" }} />
-              <div style={{ padding: "0 20px 20px" }}>
-                <div style={{ marginTop: -26, marginBottom: 12 }}>
-                  <AvatarDisplay
-                    name={creator.displayName}
-                    avatarUrl={creator.avatarUrl}
-                    size={52}
-                    borderRadius="var(--radius-sm)"
-                    border="3px solid var(--surface)"
-                    shadow="var(--shadow-purple)"
-                  />
-                </div>
-                <div style={{ fontSize: 16, fontWeight: 800, color: "var(--ink)", marginBottom: 4, letterSpacing: "-.02em" }}>{creator.displayName}</div>
-                {creator.bio && <p style={{ fontSize: 13, color: "var(--muted)", margin: "0 0 12px", lineHeight: 1.5 }}>{creator.bio}</p>}
-                {creator.whispersEnabled && <div style={{ marginBottom: 14 }}><span className="chip chip-replied">Accepting whispers</span></div>}
-                <Link href={`/c/${encodeURIComponent(creator.id)}`} className="btn btn-primary btn-sm btn-full">
-                  🔒 Ask Privately
-                </Link>
-              </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="card" style={{ padding: "16px 20px" }}>
+            <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ink)", marginBottom: 12 }}>Quick Links</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <Link href="/inbox" style={{ fontSize: 14, color: "var(--purple)", fontWeight: 500 }}>✉ Messages</Link>
+              <Link href="/search" style={{ fontSize: 14, color: "var(--purple)", fontWeight: 500 }}>🔍 Find People</Link>
+              <Link href="/creator/posts" style={{ fontSize: 14, color: "var(--purple)", fontWeight: 500 }}>✏ My Posts</Link>
             </div>
-          )}
-
-          {posts.length > 0 && (
-            <div className="card-surface" style={{ overflow: "hidden" }}>
-              <div style={{ padding: "14px 16px", borderBottom: "1px solid var(--border)" }}>
-                <h3 style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)", margin: 0 }}>Recent Posts</h3>
-              </div>
-              {posts.map((post) => (
-                <Link key={post.id} href={creator ? `/c/${encodeURIComponent(creator.id)}/p/${encodeURIComponent(post.id)}` : "#"} style={{ display: "block", padding: "12px 16px", borderBottom: "1px solid var(--border)", textDecoration: "none" }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: "var(--ink)", marginBottom: 2, lineHeight: 1.3 }}>{post.title}</div>
-                  <p style={{ fontSize: 12, color: "var(--muted)", margin: 0, lineHeight: 1.4, display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical" as const, overflow: "hidden" }}>{post.content}</p>
-                </Link>
-              ))}
-            </div>
-          )}
+          </div>
 
           <div className="privacy-notice">
-            🔒 Whispers are private. Only creators see what you send.
+            🔒 Your feed is private. Others cannot see your activity.
           </div>
         </div>
       </div>
     </div>
   );
 }
-

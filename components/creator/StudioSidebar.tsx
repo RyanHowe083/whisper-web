@@ -9,6 +9,7 @@ import AvatarDisplay from "@/components/AvatarDisplay";
 import { isCreator } from "@/lib/identity/auth";
 
 const NAV_ITEMS = [
+  { href: "/creator/view", icon: "👤", label: "My Profile" },
   { href: "/creator/inbox", icon: "📬", label: "Inbox" },
   { href: "/creator/posts", icon: "📝", label: "Posts" },
   { href: "/creator/stitched", icon: "✂️", label: "Stitched" },
@@ -51,7 +52,7 @@ export default function StudioSidebar() {
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)", letterSpacing: "-.02em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const }}>{profile.displayName}</div>
               <div style={{ fontSize: 11, color: profile.whispersEnabled ? "var(--success)" : "var(--faint)", fontWeight: 600 }}>
-                {profile.whispersEnabled ? "● Accepting whispers" : "● Whispers off"}
+                {profile.whispersEnabled ? "● Accepting replies" : "● Replies off"}
               </div>
             </div>
           </div>

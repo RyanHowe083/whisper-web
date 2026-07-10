@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { CreatorSearchResponse } from "@/lib/types/api";
 import AvatarDisplay from "@/components/AvatarDisplay";
+import FollowButton from "@/components/FollowButton";
 import LoadingSpinner from "@/components/LoadingSpinner";
 
 function CreatorCard({ creator }: { creator: CreatorSearchResponse }) {
@@ -49,7 +50,7 @@ function CreatorCard({ creator }: { creator: CreatorSearchResponse }) {
           <div style={{ marginBottom: 10 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700, color: "var(--success)", background: "var(--success-soft)", border: "1px solid var(--success-border)", borderRadius: "var(--radius-pill)", padding: "2px 10px" }}>
               <span style={{ width: 5, height: 5, borderRadius: "50%", background: "var(--success)", display: "inline-block" }} />
-              Accepting whispers
+              Accepting replies
             </span>
           </div>
         )}
@@ -62,6 +63,7 @@ function CreatorCard({ creator }: { creator: CreatorSearchResponse }) {
               🔒 Ask Privately
             </Link>
           )}
+          <FollowButton creatorId={creator.creatorId} initialFollowing={creator.followedByCurrentUser} />
         </div>
       </div>
     </div>

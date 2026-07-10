@@ -21,7 +21,7 @@ export default function RegisterPage() {
     try {
       const res = await apiClient.post<AuthResponse>("/api/auth/register", { email, password });
       setAuthState(res.token, res.userId, res.creatorId, res.role);
-      router.push("/onboarding");
+      router.push("/home");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Registration failed.");
     } finally {

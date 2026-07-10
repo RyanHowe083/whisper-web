@@ -68,7 +68,7 @@ export default function CreatorHeader({
                 }}
               >
                 <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--success)", display: "inline-block" }} />
-                Accepting whispers
+                Accepting replies
               </span>
             ) : (
               <span style={{ fontSize: 12, fontWeight: 600, color: "var(--faint)", background: "var(--canvas)", borderRadius: "var(--radius-pill)", padding: "3px 12px", border: "1px solid var(--border)" }}>

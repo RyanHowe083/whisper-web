@@ -45,11 +45,9 @@ export default function AppHeader() {
   const identity = useSyncExternalStore(subscribe, getSnap, getServerSnap);
   const auth = useSyncExternalStore(subscribe, getAuthSnap, getAuthServerSnap);
 
-  const isStudio = pathname.startsWith("/creator");
-  const isHost = pathname.startsWith("/host");
   const homeHref = identity.userId ? "/home" : "/";
   const isAuthenticated = !!(auth.token || identity.userId);
-  const isCreatorUser = auth.role === "CREATOR" || !!identity.creatorId || !!auth.creatorId;
+  const profileHref = isAuthenticated ? "/creator/view" : "/login";
 
   return (
     <header style={{
@@ -62,52 +60,43 @@ export default function AppHeader() {
           whisper
         </Link>
 
-        {(isStudio || isHost) ? (
-          <>
-            <span style={{ width: 1, height: 16, background: "var(--border)", margin: "0 4px", flexShrink: 0 }} />
-            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase" as const, letterSpacing: ".08em", flexShrink: 0 }}>
-              {isHost ? "Host" : "Studio"}
-            </span>
-            <div style={{ flex: 1 }} />
-            <Link href={homeHref} style={{ fontSize: 13, fontWeight: 500, color: "var(--slate)", textDecoration: "none", padding: "5px 10px", borderRadius: "var(--radius-pill)", transition: "all var(--fast)", flexShrink: 0 }}>
-              ← Fan View
-            </Link>
-          </>
-        ) : (
-          <>
-            <nav style={{ display: "flex", alignItems: "center", gap: 2, flex: 1 }}>
-              <Link href={homeHref} style={NAV_LINK(pathname === "/" || pathname === "/home")}>Home</Link>
-              <Link href="/inbox" style={NAV_LINK(pathname === "/inbox")}>My Inbox</Link>
-              <Link href="/search" style={NAV_LINK(pathname.startsWith("/search"))}>Find Creators</Link>
-            </nav>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-              <Link href={isCreatorUser ? "/creator" : "/onboarding/creator"} style={{
-                display: "inline-flex", alignItems: "center", gap: 6,
-                fontSize: 13, fontWeight: 600, color: "var(--slate)",
-                padding: "6px 14px", borderRadius: "var(--radius-pill)",
-                border: "1.5px solid var(--border)", background: "var(--surface)",
-                textDecoration: "none", transition: "all var(--fast)", flexShrink: 0,
-                boxShadow: "var(--shadow-sm)",
-              }}>
-                {isCreatorUser ? "Creator Studio" : "Become a Creator"}
-              </Link>
-              {!isAuthenticated ? (
-                <>
-                  <Link href="/login" style={{ fontSize: 13, fontWeight: 600, color: "var(--slate)", padding: "6px 12px", borderRadius: "var(--radius-pill)", textDecoration: "none" }}>Sign In</Link>
-                  <Link href="/register" className="btn btn-primary btn-sm" style={{ fontSize: 13 }}>Join</Link>
-                </>
-              ) : (
-                <>
-                  <NotificationBell />
-                  <button onClick={() => { clearAuthState(); window.dispatchEvent(new Event("storage")); window.location.href = "/"; }}
-                    style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", background: "none", border: "none", cursor: "pointer", padding: "6px 10px", borderRadius: "var(--radius-pill)" }}>
-                    Sign Out
-                  </button>
-                </>
-              )}
-            </div>
-          </>
-        )}
+        <>
+          <nav style={{ display: "flex", alignItems: "center", gap: 2, flex: 1 }}>
+            <Link href={homeHref} style={NAV_LINK(pathname === "/" || pathname === "/home")}>Home</Link>
+            <Link href="/inbox" style={NAV_LINK(pathname === "/inbox")}>Messages</Link>
+            <Link href="/search" style={NAV_LINK(pathname.startsWith("/search"))}>Find People</Link>
+            {isAuthenticated && (
+              <Link href="/following" style={NAV_LINK(pathname === "/following")}>Following</Link>
+            )}
+            <Link href={profileHref} style={NAV_LINK(pathname.startsWith("/creator"))}>Profile</Link>
+          </nav>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            {!isAuthenticated ? (
+              <>
+                <Link href="/register" style={{
+                  display: "inline-flex", alignItems: "center", gap: 6,
+                  fontSize: 13, fontWeight: 600, color: "var(--slate)",
+                  padding: "6px 14px", borderRadius: "var(--radius-pill)",
+                  border: "1.5px solid var(--border)", background: "var(--surface)",
+                  textDecoration: "none", transition: "all var(--fast)", flexShrink: 0,
+                  boxShadow: "var(--shadow-sm)",
+                }}>
+                  Join Whisper
+                </Link>
+                <Link href="/login" style={{ fontSize: 13, fontWeight: 600, color: "var(--slate)", padding: "6px 12px", borderRadius: "var(--radius-pill)", textDecoration: "none" }}>Sign In</Link>
+                <Link href="/register" className="btn btn-primary btn-sm" style={{ fontSize: 13 }}>Join</Link>
+              </>
+            ) : (
+              <>
+                <NotificationBell />
+                <button onClick={() => { clearAuthState(); window.dispatchEvent(new Event("storage")); window.location.href = "/"; }}
+                  style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", background: "none", border: "none", cursor: "pointer", padding: "6px 10px", borderRadius: "var(--radius-pill)" }}>
+                  Sign Out
+                </button>
+              </>
+            )}
+          </div>
+        </>
 
         {process.env.NODE_ENV === "development" && (
           <Link href="/api-health" style={{ fontSize: 11, color: "var(--faint)", textDecoration: "none", padding: "3px 9px", border: "1px dashed var(--border-strong)", borderRadius: "var(--radius-pill)", flexShrink: 0, opacity: 0.5, marginLeft: 4 }}>

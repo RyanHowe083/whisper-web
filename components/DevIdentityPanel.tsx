@@ -56,9 +56,20 @@ export default function DevIdentityPanel() {
     return null;
   }
 
+  const setDevCookies = (role = "CREATOR") => {
+    document.cookie = `whisper_token=dev; path=/; SameSite=Lax`;
+    document.cookie = `whisper_role=${role}; path=/; SameSite=Lax`;
+  };
+
+  const clearDevCookies = () => {
+    document.cookie = `whisper_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+    document.cookie = `whisper_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+  };
+
   const handleApply = () => {
     if (userId.trim()) setDevUserId(userId.trim());
     if (creatorId.trim()) setDevCreatorId(creatorId.trim());
+    if (userId.trim() || creatorId.trim()) setDevCookies();
     window.dispatchEvent(new Event("storage"));
   };
 
@@ -72,6 +83,7 @@ export default function DevIdentityPanel() {
       setUserId(ctx.userId);
       setCreatorId(ctx.creatorId);
       setDemoCtx(ctx);
+      setDevCookies();
       window.dispatchEvent(new Event("storage"));
     } catch (err) {
       if (err instanceof ApiError) {
@@ -86,6 +98,7 @@ export default function DevIdentityPanel() {
 
   const handleClear = () => {
     clearDevIdentity();
+    clearDevCookies();
     setUserId("");
     setCreatorId("");
     setDemoCtx(null);

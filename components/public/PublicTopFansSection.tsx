@@ -27,7 +27,7 @@ export default function PublicTopFansSection({ creatorId }: { creatorId: string 
           Top 8 Supporters
         </h2>
         <p style={{ fontSize: 12, color: "var(--muted)", margin: 0 }}>
-          These fans chose to be publicly listed as top contributors.
+          Opted-in supporters ranked by creator-valued engagement.
         </p>
       </div>
 
@@ -66,7 +66,7 @@ export default function PublicTopFansSection({ creatorId }: { creatorId: string 
                 {fan.displayName}
               </div>
               <div style={{ fontSize: 11, fontWeight: 600, color: "var(--purple)", marginTop: 2 }}>
-                {fan.score}pt
+                {fan.signalLabel}
               </div>
             </div>
           </div>
@@ -75,4 +75,3 @@ export default function PublicTopFansSection({ creatorId }: { creatorId: string 
     </div>
   );
 }
-

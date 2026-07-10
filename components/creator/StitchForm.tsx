@@ -112,7 +112,7 @@ export default function StitchForm({
           lineHeight: "var(--line-normal)",
         }}
       >
-        Rephrase the whisper into a public prompt. Fan identity is never shown.
+        Turn this reply into a public post. The replier's identity is never revealed.
       </p>
 
       {error && (

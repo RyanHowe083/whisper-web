@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { LiveSessionResponse, LiveWhisperResponse } from "@/lib/types/api";
+import type { LiveSessionResponse, LiveWhisperResponse, PostResponse } from "@/lib/types/api";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import TimeDisplay from "@/components/TimeDisplay";
 import StreamBroadcaster from "@/components/live/StreamBroadcaster";
@@ -18,6 +19,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default function CreatorLivePage() {
+  const router = useRouter();
   const [sessions, setSessions] = useState<LiveSessionResponse[]>([]);
   const [selected, setSelected] = useState<LiveSessionResponse | null>(null);
   const [whispers, setWhispers] = useState<LiveWhisperResponse[]>([]);
@@ -28,6 +30,7 @@ export default function CreatorLivePage() {
   const [newTitle, setNewTitle] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [creating, setCreating] = useState(false);
+  const [savingAsPost, setSavingAsPost] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const myCreatorId = typeof window !== "undefined" ? getDevIdentity().creatorId ?? "" : "";
@@ -106,6 +109,18 @@ export default function CreatorLivePage() {
   const handleWhisperStatus = async (sessionId: string, whisperId: string, status: string) => {
     const w = await apiClient.patch<LiveWhisperResponse>(`/api/creator/live/${sessionId}/whispers/${whisperId}/status`, { status });
     setWhispers((p) => p.map((x) => x.id === w.id ? w : x));
+  };
+
+  const handleSaveAsPost = async (sessionId: string) => {
+    setSavingAsPost(true);
+    try {
+      await apiClient.post<PostResponse>(`/api/creator/live/${sessionId}/save-as-post`);
+      router.push("/creator/posts");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to save as post.");
+    } finally {
+      setSavingAsPost(false);
+    }
   };
 
   if (loading) return <LoadingSpinner />;
@@ -224,8 +239,16 @@ export default function CreatorLivePage() {
                   </button>
                 </div>
               ) : (
-                <div style={{ padding: "32px 24px", textAlign: "center" as const, color: "var(--muted)", fontSize: 14 }}>
-                  This session has ended.
+                <div style={{ padding: "32px 24px", textAlign: "center" as const }}>
+                  <div style={{ fontSize: 36, marginBottom: 12 }}>✅</div>
+                  <p style={{ fontSize: 14, color: "var(--muted)", margin: "0 0 20px" }}>This session has ended.</p>
+                  <button
+                    onClick={() => handleSaveAsPost(selected.id)}
+                    disabled={savingAsPost}
+                    className="btn btn-primary btn-sm"
+                  >
+                    {savingAsPost ? "Saving…" : "📝 Save as Post"}
+                  </button>
                 </div>
               )}
             </div>

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import DemoLandingLinks from "@/components/DemoLandingLinks";
 
 const HOW_IT_WORKS = [
@@ -13,7 +15,13 @@ const PRIVACY_PROMISES = [
   "Public answers never reveal who asked",
 ];
 
-export default function RootPage() {
+export default async function RootPage() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("whisper_token")?.value;
+  if (token) {
+    redirect("/home");
+  }
+
   return (
     <div>
       <section style={{ background: "var(--hero-gradient)", padding: "96px 24px 80px", textAlign: "center", borderBottom: "1px solid var(--border)" }}>
@@ -92,7 +100,7 @@ export default function RootPage() {
                 </div>
                 <div>
                   <div style={{ fontSize: 17, fontWeight: 800, color: "var(--ink)", letterSpacing: "-.02em" }}>Alex Rivera</div>
-                  <span className="chip chip-replied" style={{ marginTop: 4, display: "inline-flex" }}>Accepting whispers</span>
+                  <span className="chip chip-replied" style={{ marginTop: 4, display: "inline-flex" }}>Accepting replies</span>
                 </div>
               </div>
               <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.55, marginBottom: 16 }}>

@@ -71,3 +71,11 @@ Use Playwright MCP to inspect the running UI when available.
 
 Always provide a one-line commit message after implementation.
 
+---
+
+## Known Remaining Gaps
+
+- **Public Stitch fan-identity guard (frontend)**: StitchForm already strips fan
+  message before submit (uses `publicPrompt`), but UI copy could be more explicit that
+  identity is never shown publicly.
+

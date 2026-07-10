@@ -3,6 +3,8 @@ export interface WhisperResponse {
   creatorId: string;
   postId: string;
   fanIdentityId: string | null;
+  fanDisplayName: string | null;
+  fanAvatarUrl: string | null;
   message: string;
   status: string;
   replyMessage: string | null;
@@ -10,6 +12,7 @@ export interface WhisperResponse {
   createdAt: string;
   repliedAt: string | null;
   reactedAt: string | null;
+  stitchedAt: string | null;
 }
 
 export interface FanInboxItemResponse {
@@ -60,6 +63,8 @@ export interface CreatorProfileResponse {
   verified: boolean;
   whispersEnabled: boolean;
   createdAt: string;
+  followedByCurrentUser: boolean | null;
+  topics: string | null;
 }
 
 export interface WhisperCreateRequest {
@@ -117,23 +122,35 @@ export interface CreatorSearchResponse {
   avatarUrl: string | null;
   coverImageUrl: string | null;
   whispersEnabled: boolean;
+  followedByCurrentUser: boolean | null;
 }
 
 export interface TopFanSummary {
+  rank: number;
   fanId: string;
   displayName: string;
   avatarUrl: string | null;
-  score: number;
+  signalScore: number;
+  rollingSignalScore30d: number;
+  rollingSignalScore90d: number;
+  lifetimeSignalScore: number;
   whispersSent: number;
   repliesReceived: number;
   stitchedWhispers: number;
+  whispersRecognized: number;
+  featuredLivePrompts: number;
+  lastPositiveEngagementAt: string | null;
   lastInteractionAt: string | null;
+  payoutEligible: boolean;
+  publicSupporterOptIn: boolean;
 }
 
 export interface PublicTopFanSummary {
+  userId: string;
   displayName: string;
   avatarUrl: string | null;
-  score: number;
+  rank: number;
+  signalLabel: string;
 }
 
 export interface CircleResponse {
@@ -299,5 +316,44 @@ export interface UserSummaryResponse {
   suspended: boolean;
   emailVerified: boolean;
   createdAt: string;
+}
+
+export interface FollowStatusResponse {
+  userId: string;
+  creatorId: string;
+  following: boolean;
+  followedAt: string | null;
+}
+
+export interface FeedItemResponse {
+  itemId: string;
+  itemType: string;
+  creatorId: string;
+  creatorDisplayName: string | null;
+  creatorAvatarUrl: string | null;
+  title: string | null;
+  previewText: string | null;
+  mediaPreviewUrl: string | null;
+  createdAt: string;
+  rankReasonLabel: string | null;
+  actionLabel: string | null;
+  destinationUrl: string | null;
+  promoted: boolean;
+}
+
+export interface FeedPageResponse {
+  items: FeedItemResponse[];
+  nextCursor: string | null;
+}
+
+export interface DirectMessageResponse {
+  id: string;
+  senderId: string;
+  senderDisplayName: string | null;
+  recipientCreatorId: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+  readAt: string | null;
 }
 

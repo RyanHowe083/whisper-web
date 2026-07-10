@@ -6,7 +6,7 @@ import { apiClient, ApiError } from "@/lib/api/client";
 import { setAuthState } from "@/lib/identity/auth";
 import type { AuthResponse } from "@/lib/types/api";
 
-export default function CreatorOnboardingPage() {
+export default function ProfileSetupPage() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
@@ -25,9 +25,9 @@ export default function CreatorOnboardingPage() {
         tagline: tagline || undefined,
       });
       setAuthState(res.token, res.userId, res.creatorId, res.role);
-      router.push("/creator/inbox");
+      router.push("/creator/profile");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create creator profile.");
+      setError(err instanceof ApiError ? err.message : "Failed to update profile.");
     } finally {
       setLoading(false);
     }
@@ -38,8 +38,8 @@ export default function CreatorOnboardingPage() {
       <div style={{ width: "100%", maxWidth: 480 }}>
         <div style={{ textAlign: "center" as const, marginBottom: 32 }}>
           <div style={{ fontSize: 32, fontWeight: 900, color: "var(--purple)", letterSpacing: "-.05em", marginBottom: 8 }}>whisper</div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 6 }}>Set Up Your Creator Profile</h1>
-          <p style={{ fontSize: 14, color: "var(--muted)" }}>This is how fans will see you. You can update it anytime.</p>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 6 }}>Customize Your Profile</h1>
+          <p style={{ fontSize: 14, color: "var(--muted)" }}>This is how others will see you. You can update it anytime in Settings.</p>
         </div>
         {error && (
           <div style={{ padding: "12px 16px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius)", color: "var(--danger)", fontSize: 14, marginBottom: 20 }}>
@@ -56,7 +56,7 @@ export default function CreatorOnboardingPage() {
               required
               maxLength={100}
               className="field-input"
-              placeholder="Your public creator name"
+              placeholder="Your public name"
             />
           </div>
           <div>
@@ -67,7 +67,7 @@ export default function CreatorOnboardingPage() {
               onChange={(e) => setTagline(e.target.value)}
               maxLength={200}
               className="field-input"
-              placeholder="One line that describes what you do"
+              placeholder="One line about you"
             />
           </div>
           <div>
@@ -78,22 +78,20 @@ export default function CreatorOnboardingPage() {
               maxLength={500}
               rows={3}
               className="field-input"
-              placeholder="Tell fans a bit about yourself"
+              placeholder="Tell others a bit about yourself"
               style={{ resize: "vertical" as const }}
             />
           </div>
           <button type="submit" disabled={loading || !displayName.trim()} className="btn btn-primary btn-full" style={{ marginTop: 4 }}>
-            {loading ? "Creating profile…" : "Create Creator Profile"}
+            {loading ? "Saving…" : "Save Profile"}
           </button>
         </form>
         <p style={{ marginTop: 16, fontSize: 13, color: "var(--faint)", textAlign: "center" as const }}>
-          Changed your mind?{" "}
           <button onClick={() => router.push("/home")} style={{ background: "none", border: "none", color: "var(--purple)", fontWeight: 600, cursor: "pointer", fontSize: 13 }}>
-            Continue as Fan
+            Skip for now
           </button>
         </p>
       </div>
     </div>
   );
 }
-

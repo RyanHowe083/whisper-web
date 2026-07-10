@@ -1,119 +1,66 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import type { WhisperResponse } from "@/lib/types/api";
-import { apiClient, ApiError } from "@/lib/api/client";
-import WhisperListItem from "@/components/creator/WhisperListItem";
-import WhisperDetail from "@/components/creator/WhisperDetail";
+import type { DirectMessageResponse } from "@/lib/types/api";
+import { apiClient } from "@/lib/api/client";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
-
-type Filter = "all" | "new" | "replied" | "stitched";
+import TimeDisplay from "@/components/TimeDisplay";
 
 export default function CreatorInboxPage() {
-  const [whispers, setWhispers] = useState<WhisperResponse[]>([]);
-  const [selected, setSelected] = useState<WhisperResponse | null>(null);
+  const [dms, setDms] = useState<DirectMessageResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
 
-  const fetchWhispers = useCallback(async () => {
+  const fetchDms = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
-      const data = await apiClient.get<WhisperResponse[]>("/api/creator/whispers");
-      setWhispers(data);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load whispers.");
+      const data = await apiClient.get<DirectMessageResponse[]>("/api/messages/inbox");
+      setDms(data);
+    } catch {
+      setDms([]);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchWhispers(); }, [fetchWhispers]);
-
-  const handleStitchComplete = (whisperId: string) => {
-    setWhispers((prev) => prev.map((w) => w.id === whisperId ? { ...w, status: "STITCHED" } : w));
-    setSelected((prev) => prev?.id === whisperId ? { ...prev, status: "STITCHED" } : prev);
-  };
+  useEffect(() => { fetchDms(); }, [fetchDms]);
 
   if (loading) return <LoadingSpinner />;
 
-  const counts = {
-    all: whispers.length,
-    new: whispers.filter((w) => w.status === "CREATED").length,
-    replied: whispers.filter((w) => w.status === "REPLIED").length,
-    stitched: whispers.filter((w) => w.status === "STITCHED").length,
-  };
-
-  const filtered = filter === "all" ? whispers
-    : filter === "new" ? whispers.filter((w) => w.status === "CREATED")
-    : filter === "replied" ? whispers.filter((w) => w.status === "REPLIED")
-    : whispers.filter((w) => w.status === "STITCHED");
-
-  const filterBtn = (f: Filter, label: string, count: number, chipCls: string) => (
-    <button
-      key={f}
-      onClick={() => setFilter(f)}
-      style={{
-        display: "flex", alignItems: "center", gap: 7,
-        padding: "7px 14px", border: "1.5px solid",
-        borderColor: filter === f ? "var(--purple)" : "var(--border)",
-        borderRadius: "var(--radius-pill)", background: filter === f ? "var(--soft-lavender)" : "var(--surface)",
-        cursor: "pointer", fontSize: 13, fontWeight: filter === f ? 700 : 500,
-        color: filter === f ? "var(--purple)" : "var(--slate)", transition: "all var(--fast)",
-      }}
-    >
-      {label}
-      {count > 0 && <span className={chipCls} style={{ fontSize: 10, padding: "2px 7px" }}>{count}</span>}
-    </button>
-  );
+  const unread = dms.filter((d) => !d.read).length;
 
   return (
     <div className="studio-page">
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20, flexWrap: "wrap" as const }}>
-        <h1 style={{ fontSize: "clamp(22px,3vw,30px)", fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", margin: 0 }}>Inbox</h1>
-        {counts.new > 0 && <span className="chip chip-new">{counts.new} new</span>}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 28, flexWrap: "wrap" as const }}>
+        <h1 style={{ fontSize: "clamp(22px,3vw,30px)", fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", margin: 0 }}>Messages</h1>
+        {unread > 0 && <span className="chip chip-new">{unread} new</span>}
       </div>
+      <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 24 }}>
+        Direct messages from your audience. Private post replies appear on each post's thread — go to <strong>My Posts</strong> to read and respond.
+      </p>
 
-      <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" as const }}>
-        {filterBtn("all", "All", counts.all, "chip")}
-        {filterBtn("new", "New", counts.new, "chip chip-new")}
-        {filterBtn("replied", "Replied", counts.replied, "chip chip-replied")}
-        {filterBtn("stitched", "Stitched", counts.stitched, "chip chip-public")}
-      </div>
-
-      {error && <div style={{ marginBottom: 16 }}><ErrorBanner message={error} onRetry={fetchWhispers} /></div>}
-
-      {whispers.length === 0 && !error && <EmptyState message="No whispers yet." sub="When fans send you whispers they'll appear here." icon="🔒" />}
-
-      {whispers.length > 0 && (
-        <div className="card-surface" style={{
-          display: "grid",
-          gridTemplateColumns: selected ? "320px 1fr" : "1fr",
-          overflow: "hidden",
-          minHeight: 480,
-          maxHeight: "calc(100vh - 260px)",
-        }}>
-          <div style={{ borderRight: selected ? "1px solid var(--border)" : "none", overflowY: "auto" as const }}>
-            {filtered.length === 0 ? (
-              <div style={{ padding: "40px 20px", textAlign: "center" as const, color: "var(--muted)", fontSize: 14 }}>
-                No whispers in this filter.
+      {dms.length === 0 ? (
+        <EmptyState message="No messages yet." sub="When someone sends you a direct message it will appear here." icon="✉️" />
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {dms.map((dm) => (
+            <div key={dm.id} className="card" style={{ padding: "18px 22px", borderLeft: !dm.read ? "3px solid var(--purple)" : "3px solid transparent" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <div style={{ width: 32, height: 32, borderRadius: "var(--radius-sm)", background: "var(--cta-gradient)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "#fff", flexShrink: 0 }}>
+                    {(dm.senderDisplayName ?? "?")[0].toUpperCase()}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{dm.senderDisplayName ?? "User"}</div>
+                    {!dm.read && <span className="chip chip-new" style={{ fontSize: 10, marginTop: 2 }}>New</span>}
+                  </div>
+                </div>
+                <TimeDisplay iso={dm.createdAt} />
               </div>
-            ) : filtered.map((w) => (
-              <WhisperListItem key={w.id} whisper={w} selected={selected?.id === w.id} onSelect={setSelected} />
-            ))}
-          </div>
-          {selected ? (
-            <div style={{ overflowY: "auto" as const }}>
-              <WhisperDetail key={selected.id} whisper={selected} onStitchComplete={handleStitchComplete} onBack={() => setSelected(null)} />
+              <p style={{ fontSize: 14, color: "var(--slate)", margin: 0, lineHeight: 1.6 }}>{dm.message}</p>
+              <div style={{ marginTop: 10, fontSize: 11, color: "var(--faint)" }}>🔒 Private direct message</div>
             </div>
-          ) : (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", color: "var(--faint)", fontSize: 14, padding: 40 }}>
-              Select a whisper to view and respond
-            </div>
-          )}
+          ))}
         </div>
       )}
     </div>
