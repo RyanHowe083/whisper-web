@@ -137,7 +137,7 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
                 <textarea
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder={`Reply privately to ${creatorName}…`}
+                  placeholder={`Reply to ${creatorName}…`}
                   className="field-textarea"
                   rows={2}
                   maxLength={2000}
@@ -160,7 +160,7 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
 
       {whispersEnabled && !isLoggedIn && (
         <div style={{ borderTop: "1px solid var(--border)", padding: "12px 24px", background: "var(--canvas)", fontSize: 13, color: "var(--muted)", textAlign: "center" as const }}>
-          🔒 Set a fan identity to reply privately
+          Set an identity to reply to {creatorName}
         </div>
       )}
 

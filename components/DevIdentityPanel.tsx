@@ -192,6 +192,65 @@ export default function DevIdentityPanel() {
                   </Link>
                 ))}
               </div>
+
+              {demoCtx.namedFans && Object.keys(demoCtx.namedFans).length > 0 && (
+                <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--success-border)" }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase" as const, letterSpacing: ".05em", marginBottom: 6 }}>
+                    Switch to Fan Identity
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap" as const, gap: 4 }}>
+                    {Object.entries(demoCtx.namedFans).map(([name, fanUserId]) => (
+                      <button
+                        key={fanUserId}
+                        onClick={() => {
+                          setDevUserId(fanUserId);
+                          setDevCreatorId("");
+                          setUserId(fanUserId);
+                          setCreatorId("");
+                          setDevCookies("FAN");
+                          window.dispatchEvent(new Event("storage"));
+                        }}
+                        style={{
+                          fontSize: 11,
+                          padding: "3px 8px",
+                          borderRadius: "var(--radius-pill)",
+                          border: "1px solid var(--border)",
+                          background: identity.userId === fanUserId ? "var(--purple)" : "var(--canvas)",
+                          color: identity.userId === fanUserId ? "#fff" : "var(--slate)",
+                          cursor: "pointer",
+                          fontWeight: 600,
+                          transition: "all var(--fast)",
+                        }}
+                      >
+                        {name.split(" ")[0]}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => {
+                        setDevUserId(demoCtx.userId);
+                        setDevCreatorId(demoCtx.creatorId);
+                        setUserId(demoCtx.userId);
+                        setCreatorId(demoCtx.creatorId);
+                        setDevCookies("CREATOR");
+                        window.dispatchEvent(new Event("storage"));
+                      }}
+                      style={{
+                        fontSize: 11,
+                        padding: "3px 8px",
+                        borderRadius: "var(--radius-pill)",
+                        border: "1px solid var(--purple)",
+                        background: identity.creatorId === demoCtx.creatorId ? "var(--purple)" : "transparent",
+                        color: identity.creatorId === demoCtx.creatorId ? "#fff" : "var(--purple)",
+                        cursor: "pointer",
+                        fontWeight: 700,
+                        transition: "all var(--fast)",
+                      }}
+                    >
+                      ✦ Creator
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

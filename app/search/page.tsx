@@ -58,11 +58,6 @@ function CreatorCard({ creator }: { creator: CreatorSearchResponse }) {
           <Link href={`/c/${encodeURIComponent(creator.creatorId)}`} className="btn btn-secondary btn-sm">
             View Profile
           </Link>
-          {creator.whispersEnabled && (
-            <Link href={`/c/${encodeURIComponent(creator.creatorId)}`} className="btn btn-primary btn-sm">
-              🔒 Ask Privately
-            </Link>
-          )}
           <FollowButton creatorId={creator.creatorId} initialFollowing={creator.followedByCurrentUser} />
         </div>
       </div>
@@ -121,10 +116,10 @@ function SearchContent() {
     <div className="page-wrap-wide">
       <div style={{ marginBottom: 36, textAlign: "center" as const }}>
         <h1 style={{ fontSize: "clamp(28px,4vw,42px)", fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", margin: "0 0 8px" }}>
-          Find creators
+          Find people
         </h1>
         <p style={{ fontSize: 16, color: "var(--slate)", margin: 0 }}>
-          Search for creators accepting private Whispers.
+          Search for creators and follow their journey.
         </p>
       </div>
 
@@ -167,7 +162,7 @@ function SearchContent() {
         <div style={{ textAlign: "center" as const, padding: "48px 24px" }}>
           <div style={{ fontSize: 36, marginBottom: 12 }}>🔍</div>
           <p style={{ fontSize: 15, color: "var(--muted)", margin: 0 }}>
-            {query ? "No creators found. Try a different name or topic." : "Search creators by name, topic, or creative focus."}
+            {query ? "No creators found. Try a different name or topic." : "Search by name, topic, or creative focus."}
           </p>
         </div>
       )}

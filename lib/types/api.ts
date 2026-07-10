@@ -103,6 +103,7 @@ export interface DemoContextResponse {
   creatorPostsUrl: string;
   creatorStitchedUrl: string;
   fanInboxUrl: string;
+  namedFans: Record<string, string>;
 }
 
 export interface HealthResponse {

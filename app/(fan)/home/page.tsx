@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback, useSyncExternalStore, useRef } from "react";import Link from "next/link";
+import { useEffect, useState, useCallback, useSyncExternalStore, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, ApiError } from "@/lib/api/client";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
 import type { FeedItemResponse, FanInboxItemResponse, FollowStatusResponse, FeedPageResponse } from "@/lib/types/api";
@@ -25,18 +26,86 @@ function getSnap(): DevIdentity {
 }
 function getServerSnap(): DevIdentity { return cachedId; }
 
+function InlineReply({ postId, creatorId, creatorName }: { postId: string; creatorId: string; creatorName: string }) {
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!message.trim()) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await apiClient.post(`/api/creators/${encodeURIComponent(creatorId)}/whispers`, {
+        postId,
+        message: message.trim(),
+      });
+      setMessage("");
+      setSent(true);
+      setTimeout(() => setSent(false), 3000);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to send.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (sent) {
+    return (
+      <div style={{ borderTop: "1px solid var(--border)", padding: "10px 20px", background: "var(--canvas)", fontSize: 13, color: "var(--success)", fontWeight: 600, textAlign: "center" as const }}>
+        ✓ Reply sent — only {creatorName} can see it.
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ borderTop: "1px solid var(--border)", padding: "12px 20px", background: "var(--canvas)" }} onClick={(e) => e.stopPropagation()}>
+      <form onSubmit={handleSubmit} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+        <div style={{ flex: 1 }}>
+          <textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder={`Reply to ${creatorName}…`}
+            className="field-textarea"
+            rows={2}
+            maxLength={2000}
+            style={{ resize: "none" as const, fontSize: 13 }}
+          />
+          {error && <div style={{ fontSize: 12, color: "var(--danger)", marginTop: 2 }}>{error}</div>}
+        </div>
+        <button
+          type="submit"
+          disabled={submitting || !message.trim()}
+          className="btn btn-primary btn-sm"
+          style={{ alignSelf: "flex-end", flexShrink: 0 }}
+        >
+          {submitting ? "…" : "Reply"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 function FeedCard({
   item,
   initialFollowing,
+  userId,
+  currentCreatorId,
   onFollowChange,
 }: {
   item: FeedItemResponse;
   initialFollowing: boolean;
+  userId: string | null;
+  currentCreatorId: string | null;
   onFollowChange?: (creatorId: string, following: boolean) => void;
 }) {
   const router = useRouter();
   const isLive = item.itemType === "LIVE_SESSION";
   const isStitch = item.itemType === "PUBLIC_STITCH";
+  const isPost = item.itemType === "CREATOR_POST";
+  const isOwnPost = isPost && item.creatorId === currentCreatorId;
   const impressionFired = useRef(false);
 
   useEffect(() => {
@@ -51,13 +120,13 @@ function FeedCard({
   }, []);
 
   const handleCardClick = () => {
-    if (item.destinationUrl) router.push(item.destinationUrl);
+    if ((!isPost || isOwnPost) && item.destinationUrl) router.push(item.destinationUrl);
   };
 
   return (
     <div
       className="card"
-      style={{ overflow: "hidden", cursor: item.destinationUrl ? "pointer" : "default" }}
+      style={{ overflow: "hidden", cursor: ((!isPost || isOwnPost) && item.destinationUrl) ? "pointer" : "default" }}
       onClick={handleCardClick}
     >
       {isLive && (
@@ -98,7 +167,11 @@ function FeedCard({
 
         {item.title && (
           <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--ink)", margin: "0 0 6px", letterSpacing: "-.02em", lineHeight: 1.3 }}>
-            {item.title}
+            {isPost && !isOwnPost && item.destinationUrl ? (
+              <Link href={item.destinationUrl} style={{ color: "inherit", textDecoration: "none" }} onClick={(e) => e.stopPropagation()}>
+                {item.title}
+              </Link>
+            ) : item.title}
           </h3>
         )}
         {item.previewText && !isStitch && (
@@ -113,17 +186,25 @@ function FeedCard({
           </div>
         )}
 
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }} onClick={(e) => e.stopPropagation()}>
-            {item.destinationUrl && (
-              <Link href={item.destinationUrl} className={`btn btn-sm ${isLive ? "btn-primary" : "btn-secondary"}`}>
-                {item.actionLabel ?? "View"}
-              </Link>
-            )}
-            {item.creatorId && (
-              <FollowButton creatorId={item.creatorId} initialFollowing={initialFollowing} compact onFollowChange={onFollowChange} />
-            )}
-          </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }} onClick={(e) => e.stopPropagation()}>
+          {item.destinationUrl && (!isPost || isOwnPost) && (
+            <Link href={item.destinationUrl} className={`btn btn-sm ${isLive ? "btn-primary" : "btn-secondary"}`}>
+              {item.actionLabel ?? "View"}
+            </Link>
+          )}
+          {item.creatorId && !isOwnPost && (
+            <FollowButton creatorId={item.creatorId} initialFollowing={initialFollowing} compact onFollowChange={onFollowChange} />
+          )}
+        </div>
       </div>
+
+      {isPost && !isOwnPost && userId && item.creatorId && (
+        <InlineReply
+          postId={item.itemId}
+          creatorId={item.creatorId}
+          creatorName={item.creatorDisplayName ?? "Creator"}
+        />
+      )}
     </div>
   );
 }
@@ -271,6 +352,8 @@ export default function HomeFanPage() {
                     key={`${item.itemType}-${item.itemId}`}
                     item={item}
                     initialFollowing={item.creatorId ? followedCreatorIds.has(item.creatorId) : false}
+                    userId={identity.userId}
+                    currentCreatorId={identity.creatorId}
                     onFollowChange={handleFollowChange}
                   />
                 ))}
@@ -289,7 +372,7 @@ export default function HomeFanPage() {
               )}
               {!nextCursor && feed.length > 0 && (
                 <p style={{ textAlign: "center", marginTop: 20, fontSize: 13, color: "var(--faint)" }}>
-                  You're all caught up.
+                  You&apos;re all caught up.
                 </p>
               )}
             </>

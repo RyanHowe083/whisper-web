@@ -1,6 +1,9 @@
-import Link from "next/link";
+"use client";
+
+import { useState, useCallback } from "react";
 import type { CreatorProfileResponse } from "@/lib/types/api";
 import AvatarDisplay from "@/components/AvatarDisplay";
+import { apiClient, ApiError } from "@/lib/api/client";
 
 interface CreatorHeaderProps {
   creator: CreatorProfileResponse;
@@ -11,8 +14,33 @@ interface CreatorHeaderProps {
 export default function CreatorHeader({
   creator,
   creatorId,
-  firstPostId,
 }: CreatorHeaderProps) {
+  const [showDm, setShowDm] = useState(false);
+  const [dmMessage, setDmMessage] = useState("");
+  const [dmSending, setDmSending] = useState(false);
+  const [dmSent, setDmSent] = useState(false);
+  const [dmError, setDmError] = useState<string | null>(null);
+
+  const handleSendDm = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dmMessage.trim()) return;
+    setDmSending(true);
+    setDmError(null);
+    try {
+      await apiClient.post("/api/messages", {
+        recipientCreatorId: creatorId,
+        message: dmMessage.trim(),
+      });
+      setDmMessage("");
+      setDmSent(true);
+      setTimeout(() => { setDmSent(false); setShowDm(false); }, 2500);
+    } catch (err) {
+      setDmError(err instanceof ApiError ? err.message : "Failed to send message.");
+    } finally {
+      setDmSending(false);
+    }
+  }, [dmMessage, creatorId]);
+
   return (
     <div style={{ marginBottom: 40 }}>
       <div
@@ -119,21 +147,46 @@ export default function CreatorHeader({
               </p>
             )}
           </div>
-          {creator.whispersEnabled && firstPostId && (
-            <Link href={`/c/${encodeURIComponent(creatorId)}/p/${encodeURIComponent(firstPostId)}`} className="btn btn-primary">
-              🔒 Ask Privately
-            </Link>
-          )}
+          <button
+            onClick={() => setShowDm((s) => !s)}
+            className="btn btn-primary"
+          >
+            ✉ Message
+          </button>
         </div>
-        <p
-          style={{
-            marginTop: 12,
-            fontSize: 12,
-            color: "var(--faint)",
-          }}
-        >
-          Your whisper is private. Only this creator sees it.
-        </p>
+
+        {showDm && (
+          <div style={{ marginTop: 20, padding: "18px 20px", background: "var(--canvas)", border: "1px solid var(--border)", borderRadius: "var(--radius)" }}>
+            {dmSent ? (
+              <div style={{ fontSize: 14, color: "var(--success)", fontWeight: 600, textAlign: "center" as const, padding: "6px 0" }}>
+                ✓ Message sent to {creator.displayName}.
+              </div>
+            ) : (
+              <form onSubmit={handleSendDm} style={{ display: "flex", flexDirection: "column" as const, gap: 10 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink)" }}>Message {creator.displayName}</div>
+                <textarea
+                  value={dmMessage}
+                  onChange={(e) => setDmMessage(e.target.value)}
+                  placeholder={`Send a message to ${creator.displayName}…`}
+                  className="field-textarea"
+                  rows={3}
+                  maxLength={2000}
+                  style={{ resize: "none" as const, fontSize: 14 }}
+                  autoFocus
+                />
+                {dmError && <div style={{ fontSize: 12, color: "var(--danger)" }}>{dmError}</div>}
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="submit" disabled={dmSending || !dmMessage.trim()} className="btn btn-primary btn-sm">
+                    {dmSending ? "…" : "Send"}
+                  </button>
+                  <button type="button" onClick={() => setShowDm(false)} className="btn btn-ghost btn-sm">
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

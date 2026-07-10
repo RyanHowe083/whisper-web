@@ -58,7 +58,7 @@ export default function FanProfilePage() {
           🔒 Fan activity and whispers are private to each creator.
         </div>
         <Link href="/search" className="btn btn-primary btn-sm" style={{ marginTop: 20 }}>
-          Find Creators
+          Find People
         </Link>
       </div>
     </div>
