@@ -36,7 +36,7 @@ export default function CreatorInboxPage() {
         {unread > 0 && <span className="chip chip-new">{unread} new</span>}
       </div>
       <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 24 }}>
-        Direct messages from your audience. Private post replies appear on each post's thread — go to <strong>My Posts</strong> to read and respond.
+        Direct messages from your audience. Post replies appear inline on each post — go to <strong>Posts</strong> to read and respond.
       </p>
 
       {dms.length === 0 ? (
@@ -58,7 +58,6 @@ export default function CreatorInboxPage() {
                 <TimeDisplay iso={dm.createdAt} />
               </div>
               <p style={{ fontSize: 14, color: "var(--slate)", margin: 0, lineHeight: 1.6 }}>{dm.message}</p>
-              <div style={{ marginTop: 10, fontSize: 11, color: "var(--faint)" }}>🔒 Private direct message</div>
             </div>
           ))}
         </div>

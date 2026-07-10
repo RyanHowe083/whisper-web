@@ -129,7 +129,7 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
         <div style={{ borderTop: "1px solid var(--border)", padding: "14px 24px", background: "var(--canvas)" }}>
           {sent ? (
             <div style={{ fontSize: 14, color: "var(--success)", fontWeight: 600, textAlign: "center" as const, padding: "6px 0" }}>
-              ✓ Reply sent — only {creatorName} can see it.
+              ✓ Reply sent
             </div>
           ) : (
             <form onSubmit={handleSubmit} style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>

@@ -52,13 +52,13 @@ function InlineReply({ postId, creatorId, creatorName }: { postId: string; creat
     }
   };
 
-  if (sent) {
+    if (sent) {
     return (
       <div style={{ borderTop: "1px solid var(--border)", padding: "10px 20px", background: "var(--canvas)", fontSize: 13, color: "var(--success)", fontWeight: 600, textAlign: "center" as const }}>
-        ✓ Reply sent — only {creatorName} can see it.
+        ✓ Reply sent
       </div>
     );
-  }
+    }
 
   return (
     <div style={{ borderTop: "1px solid var(--border)", padding: "12px 20px", background: "var(--canvas)" }} onClick={(e) => e.stopPropagation()}>
