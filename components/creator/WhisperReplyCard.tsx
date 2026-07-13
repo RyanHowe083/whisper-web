@@ -20,7 +20,7 @@ function StatusPill({ status }: { status: string }) {
   return <span className={s.cls} style={{ fontSize: 10 }}>{s.label}</span>;
 }
 
-export function StitchModal({ whisper, onComplete, onClose }: { whisper: WhisperResponse; onComplete: () => void; onClose: () => void }) {
+function StitchModal({ whisper, onComplete, onClose }: { whisper: WhisperResponse; onComplete: () => void; onClose: () => void }) {
   const [publicPrompt, setPublicPrompt] = useState("");
   const [publicResponse, setPublicResponse] = useState("");
   const [submitting, setSubmitting] = useState(false);

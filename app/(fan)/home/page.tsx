@@ -266,11 +266,9 @@ export default function HomeFanPage() {
       const response = await fetch(
         url,
         {
+          credentials: "same-origin",
           headers: {
             "Content-Type": "application/json",
-            ...(typeof window !== "undefined" && localStorage.getItem("whisper_auth_token")
-              ? { Authorization: `Bearer ${localStorage.getItem("whisper_auth_token")}` }
-              : {}),
             ...(process.env.NODE_ENV === "development" && identity.userId
               ? { "X-User-Id": identity.userId }
               : {}),

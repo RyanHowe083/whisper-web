@@ -56,14 +56,12 @@ export default function DevIdentityPanel() {
     return null;
   }
 
-  const setDevCookies = (role = "CREATOR") => {
-    document.cookie = `whisper_token=dev; path=/; SameSite=Lax`;
-    document.cookie = `whisper_role=${role}; path=/; SameSite=Lax`;
+  const setDevCookies = () => {
+    document.cookie = `whisper_dev_identity=1; path=/; SameSite=Strict`;
   };
 
   const clearDevCookies = () => {
-    document.cookie = `whisper_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
-    document.cookie = `whisper_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+    document.cookie = `whisper_dev_identity=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
   };
 
   const handleApply = () => {
@@ -207,7 +205,7 @@ export default function DevIdentityPanel() {
                           setDevCreatorId("");
                           setUserId(fanUserId);
                           setCreatorId("");
-                          setDevCookies("FAN");
+                          setDevCookies();
                           window.dispatchEvent(new Event("storage"));
                         }}
                         style={{
@@ -231,7 +229,7 @@ export default function DevIdentityPanel() {
                         setDevCreatorId(demoCtx.creatorId);
                         setUserId(demoCtx.userId);
                         setCreatorId(demoCtx.creatorId);
-                        setDevCookies("CREATOR");
+                        setDevCookies();
                         window.dispatchEvent(new Event("storage"));
                       }}
                       style={{

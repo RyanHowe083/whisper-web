@@ -1,0 +1,55 @@
+name: Deploy Web
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [dev, staging, production]
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-web-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ vars.ECR_REPOSITORY_URL }}:${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+      - name: Register immutable task revision
+        run: |
+          aws ecs describe-task-definition --task-definition "$WEB_TASK_DEFINITION" --query taskDefinition > task.json
+          jq --arg image "$IMAGE" '.containerDefinitions |= map(if .name == "web" then .image = $image else . end) | del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy)' task.json > release-task.json
+          echo "TASK_DEFINITION=$(aws ecs register-task-definition --cli-input-json file://release-task.json --query 'taskDefinition.taskDefinitionArn' --output text)" >> "$GITHUB_ENV"
+        env:
+          WEB_TASK_DEFINITION: ${{ vars.WEB_TASK_DEFINITION }}
+          IMAGE: ${{ vars.ECR_REPOSITORY_URL }}:${{ github.sha }}
+      - run: aws ecs update-service --cluster "$ECS_CLUSTER" --service web --task-definition "$TASK_DEFINITION"
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      - run: aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services web
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      - run: curl --fail --retry 12 --retry-delay 10 "$APPLICATION_URL/healthz"
+        env:
+          APPLICATION_URL: ${{ vars.APPLICATION_URL }}

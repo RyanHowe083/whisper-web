@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
-import { getAuthState, clearAuthState } from "@/lib/identity/auth";
+import { getAuthState, logout } from "@/lib/identity/auth";
 import NotificationBell from "@/components/NotificationBell";
 import Icon, { type IconName } from "@/components/Icon";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
@@ -22,11 +22,11 @@ function getSnap(): DevIdentity {
 }
 function getServerSnap(): DevIdentity { return cachedId; }
 
-const NULL_AUTH: AuthState = { token: null, userId: null, creatorId: null, role: null };
+const NULL_AUTH: AuthState = { userId: null, creatorId: null, role: null };
 let cachedAuth: AuthState = NULL_AUTH;
 function getAuthSnap(): AuthState {
   const n = getAuthState();
-  if (n.token !== cachedAuth.token || n.userId !== cachedAuth.userId || n.creatorId !== cachedAuth.creatorId || n.role !== cachedAuth.role) {
+  if (n.userId !== cachedAuth.userId || n.creatorId !== cachedAuth.creatorId || n.role !== cachedAuth.role) {
     cachedAuth = n;
   }
   return cachedAuth;
@@ -46,7 +46,7 @@ export default function AppHeader() {
   const identity = useSyncExternalStore(subscribe, getSnap, getServerSnap);
   const auth = useSyncExternalStore(subscribe, getAuthSnap, getAuthServerSnap);
 
-  const isAuthenticated = !!(auth.token || identity.userId);
+  const isAuthenticated = !!(auth.userId || identity.userId);
   const resolvedItems = navItems.map((item) => item.label === "Profile" && !isAuthenticated ? { ...item, href: "/login" } : item);
 
   return (
@@ -70,7 +70,7 @@ export default function AppHeader() {
             ) : (
               <>
                 <NotificationBell />
-                <button onClick={() => { clearAuthState(); window.dispatchEvent(new Event("storage")); window.location.href = "/"; }}
+                <button onClick={() => { void logout().finally(() => { window.dispatchEvent(new Event("storage")); window.location.href = "/"; }); }}
                   className="btn btn-ghost btn-sm sign-out">
                   Sign Out
                 </button>

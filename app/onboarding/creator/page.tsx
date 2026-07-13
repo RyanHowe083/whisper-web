@@ -24,7 +24,7 @@ export default function ProfileSetupPage() {
         bio: bio || undefined,
         tagline: tagline || undefined,
       });
-      setAuthState(res.token, res.userId, res.creatorId, res.role);
+      setAuthState(res.userId, res.creatorId, res.role);
       router.push("/creator/profile");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to update profile.");

@@ -1,12 +1,7 @@
 import { getDevIdentity } from "@/lib/identity/dev-identity";
-import { getAuthState } from "@/lib/identity/auth";
 
 function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
-  const { token } = getAuthState();
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
   if (process.env.NODE_ENV === "development") {
     const identity = getDevIdentity();
     if (identity.userId) headers["X-User-Id"] = identity.userId;
@@ -30,6 +25,7 @@ async function request<T>(
   const response = await fetch(url, {
     ...options,
     headers,
+    credentials: "same-origin",
   });
 
   if (!response.ok) {
@@ -90,7 +86,7 @@ export const apiClient = {
     const form = new FormData();
     form.append(fieldName, file);
     const headers: Record<string, string> = { ...getAuthHeaders() };
-    const response = await fetch(url, { method: "POST", headers, body: form });
+    const response = await fetch(url, { method: "POST", headers, body: form, credentials: "same-origin" });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw new ApiError(response.status, body.code ?? "UNKNOWN", body.message ?? response.statusText);

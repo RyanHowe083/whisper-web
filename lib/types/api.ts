@@ -15,23 +15,6 @@ export interface WhisperResponse {
   stitchedAt: string | null;
 }
 
-export interface FanInboxItemResponse {
-  whisperId: string;
-  creatorId: string;
-  creatorDisplayName: string | null;
-  creatorAvatarUrl: string | null;
-  postId: string;
-  status: string;
-  message: string;
-  createdAt: string;
-  creatorReaction: string | null;
-  reactedAt: string | null;
-  replyMessage: string | null;
-  repliedAt: string | null;
-  stitchId: string | null;
-  stitchedAt: string | null;
-}
-
 export interface StitchResponse {
   id: string;
   creatorId: string;
@@ -67,16 +50,6 @@ export interface ReplyResponse {
   updatedAt: string | null;
 }
 
-export interface PublicAnswerResponse {
-  id: string;
-  creatorId: string;
-  sourcePostId: string | null;
-  quotedText: string;
-  response: string;
-  createdAt: string;
-  updatedAt: string | null;
-}
-
 export interface CreatorProfileResponse {
   id: string;
   displayName: string;
@@ -94,11 +67,6 @@ export interface CreatorProfileResponse {
   followingCount?: number;
 }
 
-export interface WhisperCreateRequest {
-  postId: string;
-  message: string;
-}
-
 export interface PostCreateRequest {
   title: string;
   content: string;
@@ -110,13 +78,6 @@ export interface AuthResponse {
   userId: string;
   creatorId: string | null;
   role: string;
-}
-
-export interface FanIdentityResponse {
-  id: string;
-  userId: string;
-  creatorId: string;
-  mode: string;
 }
 
 export interface DemoContextResponse {
@@ -133,15 +94,6 @@ export interface DemoContextResponse {
   namedFans: Record<string, string>;
 }
 
-export interface HealthResponse {
-  status: string;
-}
-
-export interface ApiErrorResponse {
-  code: string;
-  message: string;
-}
-
 export interface CreatorSearchResponse {
   creatorId: string;
   displayName: string;
@@ -151,83 +103,6 @@ export interface CreatorSearchResponse {
   coverImageUrl: string | null;
   whispersEnabled: boolean;
   followedByCurrentUser: boolean | null;
-}
-
-export interface TopFanSummary {
-  rank: number;
-  fanId: string;
-  displayName: string;
-  avatarUrl: string | null;
-  signalScore: number;
-  rollingSignalScore30d: number;
-  rollingSignalScore90d: number;
-  lifetimeSignalScore: number;
-  whispersSent: number;
-  repliesReceived: number;
-  stitchedWhispers: number;
-  whispersRecognized: number;
-  featuredLivePrompts: number;
-  lastPositiveEngagementAt: string | null;
-  lastInteractionAt: string | null;
-  payoutEligible: boolean;
-  publicSupporterOptIn: boolean;
-}
-
-export interface PublicTopFanSummary {
-  userId: string;
-  displayName: string;
-  avatarUrl: string | null;
-  rank: number;
-  signalLabel: string;
-  creatorId?: string | null;
-}
-
-export interface CircleResponse {
-  id: string;
-  creatorId: string;
-  name: string;
-  description: string | null;
-  coverImageUrl: string | null;
-  active: boolean;
-  futurePaid: boolean;
-  memberCount: number;
-  createdAt: string;
-}
-
-export interface CircleMemberResponse {
-  membershipId: string;
-  userId: string;
-  displayName: string | null;
-  avatarUrl: string | null;
-  role: string;
-  status: string;
-  joinedAt: string;
-}
-
-export interface FanCircleResponse {
-  circleId: string;
-  creatorId: string;
-  name: string;
-  description: string | null;
-  coverImageUrl: string | null;
-  active: boolean;
-  joinedAt: string;
-}
-
-export interface CircleResponseItem {
-  id: string;
-  circleId: string;
-  postId: string | null;
-  fanIdentityId: string | null;
-  message: string;
-  visibilityMode: string;
-  createdAt: string;
-}
-
-export interface FanSummaryResponse {
-  userId: string;
-  displayName: string | null;
-  avatarUrl: string | null;
 }
 
 export interface LiveSessionResponse {
@@ -265,28 +140,6 @@ export interface ClipResponse {
   publishedAt: string | null;
 }
 
-export interface EntitlementResponse {
-  id: string;
-  userId: string;
-  type: string;
-  resourceId: string | null;
-  status: string;
-  grantedAt: string;
-  expiresAt: string | null;
-}
-
-export interface UploadUrlResponse {
-  uploadUrl: string;
-  publicUrl: string;
-}
-
-export interface ClipPerformanceResponse {
-  clipId: string;
-  totalViews: number;
-  uniqueViewerCount: number;
-  shareCount: number;
-}
-
 export interface ClipperAssignmentResponse {
   creatorId: string;
   creatorDisplayName: string | null;
@@ -297,11 +150,6 @@ export interface ClipperAssignmentResponse {
 
 export interface UploadMediaResponse {
   publicUrl: string;
-}
-
-export interface ViewerCountResponse {
-  sessionId: string;
-  viewerCount: number;
 }
 
 export interface ModerationFlagItem {
@@ -330,21 +178,6 @@ export interface NotificationResponse {
 
 export interface UnreadCountResponse {
   unreadCount: number;
-}
-
-export interface MediaAssetResponse {
-  assetId: string;
-  uploadUrl: string;
-  publicUrl: string;
-}
-
-export interface UserSummaryResponse {
-  id: string;
-  email: string;
-  role: string;
-  suspended: boolean;
-  emailVerified: boolean;
-  createdAt: string;
 }
 
 export interface FollowStatusResponse {

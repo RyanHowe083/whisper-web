@@ -20,7 +20,7 @@ export default function LoginPage() {
     setError(null);
     try {
       const res = await apiClient.post<AuthResponse>("/api/auth/login", { email, password });
-      setAuthState(res.token, res.userId, res.creatorId, res.role);
+      setAuthState(res.userId, res.creatorId, res.role);
       if (res.creatorId) {
         router.push("/creator/inbox");
       } else {

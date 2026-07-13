@@ -4,9 +4,7 @@ export type InboxTab = "activity" | "messages" | "private" | "system";
 
 export type Modal =
   | "create"
-  | "settings"
   | "edit-profile"
-  | "clip-editor"
   | "public-answer"
   | "thread"
   | "lightbox"

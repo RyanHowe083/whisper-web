@@ -1,0 +1,12 @@
+.git
+.github
+.idea
+.next
+.env
+.env.*
+coverage
+docs
+node_modules
+npm-debug.log*
+*.pem
+*.key

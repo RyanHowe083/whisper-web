@@ -9,7 +9,6 @@ import {
   Clapperboard,
   Compass,
   Ellipsis,
-  Eye,
   EyeOff,
   Film,
   Flag,
@@ -20,7 +19,6 @@ import {
   Inbox,
   Lock,
   MessageCircle,
-  Moon,
   MoreHorizontal,
   Pause,
   Play,
@@ -35,17 +33,14 @@ import {
   SlidersHorizontal,
   Smile,
   Sparkles,
-  TrendingUp,
   Upload,
   UserPlus,
   Users,
-  Volume2,
   X,
 } from "lucide-react";
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
-import { clips, creators, liveCreators } from "@/lib/mock-data";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { CreatorProfileResponse, CreatorSearchResponse, DirectMessageResponse, NotificationResponse, PostResponse, ReplyResponse } from "@/lib/types/api";
+import type { ClipResponse, CreatorProfileResponse, CreatorSearchResponse, DirectMessageResponse, LiveSessionResponse, NotificationResponse, PostResponse, ReplyResponse } from "@/lib/types/api";
 import type { Audience, InboxTab, Modal, View } from "@/lib/ui-types";
 
 interface PostInteractionResponse {
@@ -90,10 +85,6 @@ function NavButton({ view, active, icon, label, onClick, badge }: { view: View; 
   );
 }
 
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
-  return <button type="button" className={`toggle ${checked ? "on" : ""}`} onClick={onChange} role="switch" aria-checked={checked} aria-label={label}><span /></button>;
-}
-
 export default function WhisperApp() {
   const [view, setView] = useState<View>("home");
   const [modal, setModal] = useState<Modal>(null);
@@ -107,7 +98,6 @@ export default function WhisperApp() {
   const [selectedReplyIndex, setSelectedReplyIndex] = useState(0);
   const [selectedDirectMessageId, setSelectedDirectMessageId] = useState<string | null>(null);
   const [profileTab, setProfileTab] = useState<"posts" | "media" | "clips">("posts");
-  const [settings, setSettingsState] = useState({ privateAccount: false, activity: true, push: true, autoplay: true, reducedMotion: false });
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [threadPost, setThreadPost] = useState<PostResponse | null>(null);
   const [profile, setProfile] = useState<CreatorProfileResponse | null>(null);
@@ -117,6 +107,8 @@ export default function WhisperApp() {
   const [privateReplies, setPrivateReplies] = useState<ReplyResponse[]>([]);
   const [directMessages, setDirectMessages] = useState<DirectMessageResponse[]>([]);
   const [notifications, setNotifications] = useState<NotificationResponse[]>([]);
+  const [liveSessions, setLiveSessions] = useState<LiveSessionResponse[]>([]);
+  const [publishedClips, setPublishedClips] = useState<ClipResponse[]>([]);
   const [lightbox, setLightbox] = useState<{ url: string; title?: string } | null>(null);
   const [selectedNotification, setSelectedNotification] = useState<{ title: string; body: string; kind: "activity" | "system" } | null>(null);
 
@@ -124,16 +116,27 @@ export default function WhisperApp() {
     const params = new URLSearchParams(window.location.search);
     const requestedView = params.get("view");
     if (requestedView === "home" || requestedView === "explore" || requestedView === "clips" || requestedView === "inbox" || requestedView === "profile") setView(requestedView);
+    const requestedInboxTab = params.get("tab");
+    if (requestedInboxTab === "activity" || requestedInboxTab === "messages" || requestedInboxTab === "private" || requestedInboxTab === "system") setInboxTab(requestedInboxTab);
     if (params.get("compose") === "1") setModal("create");
   }, []);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [ownProfile, ownPosts, directory] = await Promise.all([
+        const [directory, activeLive] = await Promise.all([
+          apiClient.get<CreatorSearchResponse[]>("/api/creators/search"),
+          apiClient.get<LiveSessionResponse[]>("/api/live/active"),
+        ]);
+        setCreatorDirectory(directory);
+        setLiveSessions(activeLive);
+        setFollowed(new Set(directory.filter((creator) => creator.followedByCurrentUser).map((creator) => creator.creatorId)));
+        const [ownProfile, ownPosts, justForYou, activity, messages] = await Promise.all([
           apiClient.get<CreatorProfileResponse>("/api/creator/profile"),
           apiClient.get<PostResponse[]>("/api/creator/posts"),
-          apiClient.get<CreatorSearchResponse[]>("/api/creators/search"),
+          apiClient.get<ReplyResponse[]>("/api/v1/inbox/just-for-you"),
+          apiClient.get<NotificationResponse[]>("/api/fan/notifications"),
+          apiClient.get<DirectMessageResponse[]>("/api/messages/all"),
         ]);
         setProfile(ownProfile);
         const publishedPosts = ownPosts
@@ -141,12 +144,7 @@ export default function WhisperApp() {
           .sort((a, b) => new Date(b.publishedAt ?? b.createdAt).getTime() - new Date(a.publishedAt ?? a.createdAt).getTime());
         setPosts(publishedPosts);
         setCreatorDirectory(directory.filter((creator) => creator.creatorId !== ownProfile.id));
-        setFollowed(new Set(directory.filter((creator) => creator.followedByCurrentUser).map((creator) => creator.creatorId)));
-        const [justForYou, activity, messages] = await Promise.all([
-          apiClient.get<ReplyResponse[]>("/api/v1/inbox/just-for-you"),
-          apiClient.get<NotificationResponse[]>("/api/fan/notifications"),
-          apiClient.get<DirectMessageResponse[]>("/api/messages/all"),
-        ]);
+        setPublishedClips(await apiClient.get<ClipResponse[]>(`/api/creators/${encodeURIComponent(ownProfile.id)}/clips`));
         setPrivateReplies(justForYou);
         setNotifications(activity);
         setDirectMessages(messages);
@@ -170,7 +168,7 @@ export default function WhisperApp() {
 
   function navigate(next: View) {
     setView(next);
-    window.scrollTo({ top: 0, behavior: settings.reducedMotion ? "auto" : "smooth" });
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
   function errorMessage(error: unknown) {
@@ -259,9 +257,9 @@ export default function WhisperApp() {
   }
 
   return (
-    <div className={`app ${settings.reducedMotion ? "reduce-motion" : ""}`}>
+    <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => navigate("home")} aria-label="Whisper home" type="button">whisper<span>✦</span></button>
+        <button className="brand" onClick={() => navigate("home")} aria-label="Afterglow home" type="button">afterglow<span>✦</span></button>
         <nav className="desktop-nav" aria-label="Primary navigation">
           <NavButton view="home" active={view === "home"} icon={<Home />} label="Home" onClick={navigate} />
           <NavButton view="explore" active={view === "explore"} icon={<Compass />} label="Explore" onClick={navigate} />
@@ -272,7 +270,7 @@ export default function WhisperApp() {
         <div className="top-actions">
           <label className="search-shell">
             <Search aria-hidden="true" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") navigate("explore"); }} placeholder="Search" aria-label="Search Whisper" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") navigate("explore"); }} placeholder="Search" aria-label="Search Afterglow" />
             {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X /></button>}
           </label>
           <IconButton label="Notifications" className="notification-button" onClick={() => { navigate("inbox"); setInboxTab("activity"); }}><Bell /><i /></IconButton>
@@ -281,7 +279,7 @@ export default function WhisperApp() {
       </header>
 
       <header className="mobile-topbar">
-        <button className="brand" onClick={() => navigate("home")} type="button">whisper<span>✦</span></button>
+        <button className="brand" onClick={() => navigate("home")} type="button">afterglow<span>✦</span></button>
         <div>
           <IconButton label="Create post" onClick={() => setModal("create")}><Plus /></IconButton>
           <IconButton label="Notifications" className="notification-button" onClick={() => navigate("inbox")}><Bell /><i /></IconButton>
@@ -290,9 +288,9 @@ export default function WhisperApp() {
 
       {view === "home" ? (
         <div className="home-grid">
-          <aside className="left-rail"><LiveRail onOpen={openLiveStudio} /></aside>
+          <aside className="left-rail"><LiveRail sessions={liveSessions} directory={creatorDirectory} onGoLive={openLiveStudio} /></aside>
           <main className="main-feed" id="main-content">
-            <MobileLive onOpen={openLiveStudio} />
+            <MobileLive sessions={liveSessions} directory={creatorDirectory} onGoLive={openLiveStudio} />
             <div className="feed-heading">
               <div className="tabs" role="tablist" aria-label="Home feed">
                 <button className={feedTab === "for-you" ? "active" : ""} role="tab" aria-selected={feedTab === "for-you"} onClick={() => setFeedTab("for-you")} type="button">For You</button>
@@ -315,15 +313,15 @@ export default function WhisperApp() {
               </div>
             )}
           </main>
-          <aside className="right-rail"><DiscoveryRail navigate={navigate} followed={followed} toggleFollow={toggleFollow} setPlaying={setPlaying} playing={playing} directory={creatorDirectory} openCreator={openCreatorProfile} /></aside>
+          <aside className="right-rail"><DiscoveryRail navigate={navigate} followed={followed} toggleFollow={toggleFollow} directory={creatorDirectory} openCreator={openCreatorProfile} clips={publishedClips} /></aside>
         </div>
       ) : (
         <main className="page-shell" id="main-content">
-          <PageHeader title={currentTitle} subtitle={{ explore: "Find the people and moments shaping tonight.", clips: "Small moments worth replaying.", inbox: "Everything people sent your way.", profile: "Your corner of Whisper.", home: "" }[view]} onCreate={() => setModal("create")} />
-          {view === "explore" && <ExploreView query={search} setQuery={setSearch} followed={followed} toggleFollow={toggleFollow} onLive={openLiveStudio} navigate={navigate} directory={creatorDirectory} openCreator={openCreatorProfile} />}
-          {view === "clips" && <ClipsView playing={playing} setPlaying={setPlaying} openEditor={() => setModal("clip-editor")} openLightbox={openLightbox} />}
+          <PageHeader title={currentTitle} subtitle={{ explore: "Find the people and moments shaping tonight.", clips: "Small moments worth replaying.", inbox: "Everything people sent your way.", profile: "Your corner of Afterglow.", home: "" }[view]} onCreate={() => setModal("create")} />
+          {view === "explore" && <ExploreView query={search} setQuery={setSearch} followed={followed} toggleFollow={toggleFollow} navigate={navigate} directory={creatorDirectory} openCreator={openCreatorProfile} liveSessions={liveSessions} />}
+          {view === "clips" && <ClipsView clips={publishedClips} playing={playing} setPlaying={setPlaying} openEditor={() => window.location.assign("/host/clips")} openLightbox={openLightbox} />}
           {view === "inbox" && <InboxView tab={inboxTab} setTab={setInboxTab} selectedReply={selectedReplyIndex} setSelectedReply={setSelectedReplyIndex} selectedMessageId={selectedDirectMessageId} setSelectedMessageId={setSelectedDirectMessageId} openAnswer={() => setModal("public-answer")} notify={setToast} replies={privateReplies} messages={directMessages} setMessages={setDirectMessages} notifications={notifications} openNotification={openNotification} creatorId={profile?.id ?? null} />}
-          {view === "profile" && <ProfileView tab={profileTab} setTab={setProfileTab} openSettings={() => setModal("settings")} editProfile={() => setModal("edit-profile")} newPost={() => setModal("create")} goLive={openLiveStudio} profile={profile} posts={posts} followingCreators={creatorDirectory.filter((creator) => followed.has(creator.creatorId))} toggleFollow={toggleFollow} openCreator={openCreatorProfile} openLightbox={openLightbox} />}
+          {view === "profile" && <ProfileView tab={profileTab} setTab={setProfileTab} openSettings={() => window.location.assign("/creator/profile")} editProfile={() => setModal("edit-profile")} newPost={() => setModal("create")} goLive={openLiveStudio} profile={profile} posts={posts} clips={publishedClips} followingCreators={creatorDirectory.filter((creator) => followed.has(creator.creatorId))} toggleFollow={toggleFollow} openCreator={openCreatorProfile} openLightbox={openLightbox} />}
         </main>
       )}
 
@@ -337,56 +335,60 @@ export default function WhisperApp() {
         <NavButton view="profile" active={view === "profile"} icon={<CircleUserRound />} label="Profile" onClick={navigate} />
       </nav>
 
-      {modal && <ModalLayer modal={modal} close={() => setModal(null)} postDraft={postDraft} setPostDraft={setPostDraft} publishPost={() => void publishPost()} settings={settings} setSettings={setSettingsState} notify={setToast} selectedReply={privateReplies[selectedReplyIndex] ?? null} media={postMedia} setMedia={setPostMedia} busy={busy} profile={profile} setProfile={setProfile} threadPost={threadPost} lightbox={lightbox} selectedNotification={selectedNotification} />}
+      {modal && <ModalLayer modal={modal} close={() => setModal(null)} postDraft={postDraft} setPostDraft={setPostDraft} publishPost={() => void publishPost()} notify={setToast} selectedReply={privateReplies[selectedReplyIndex] ?? null} media={postMedia} setMedia={setPostMedia} busy={busy} profile={profile} setProfile={setProfile} threadPost={threadPost} lightbox={lightbox} selectedNotification={selectedNotification} />}
       {toast && <div className="toast" role="status"><Check />{toast}</div>}
     </div>
   );
 }
 
-function LiveRail({ onOpen }: { onOpen: () => void }) {
+function LiveRail({ sessions, directory, onGoLive }: { sessions: LiveSessionResponse[]; directory: CreatorSearchResponse[]; onGoLive: () => void }) {
   return (
     <div className="rail-card live-rail-card">
-      <SectionTitle icon={<Radio />} title="Live Now" action={<button type="button">View all</button>} />
+      <SectionTitle icon={<Radio />} title="Live Now" />
       <div className="live-list">
-        {liveCreators.map((creator) => (
-          <button className="live-item" key={creator.name} onClick={onOpen} type="button">
-            <Thumb index={creator.thumb}><span className="live-label">LIVE</span></Thumb>
-            <span><strong>{creator.name}</strong><small>{creator.topic}</small><em>{creator.tag}</em><small><Users /> {creator.viewers}<i /></small></span>
+        {sessions.length === 0 && <p className="quiet-copy">No broadcasts are live right now.</p>}
+        {sessions.map((session, index) => (
+          <button className="live-item" key={session.id} onClick={() => window.location.assign(`/live/${session.id}`)} type="button">
+            <Thumb index={index % 6}><span className="live-label">LIVE</span></Thumb>
+            <span><strong>{creatorDisplayName(session.creatorId, directory)}</strong><small>{session.title}</small>{session.description && <em>{session.description}</em>}</span>
           </button>
         ))}
       </div>
-      <button className="secondary-cta live-cta" onClick={onOpen} type="button"><Radio /> Go Live</button>
+      <button className="secondary-cta live-cta" onClick={onGoLive} type="button"><Radio /> Go Live</button>
     </div>
   );
 }
 
-function MobileLive({ onOpen }: { onOpen: () => void }) {
+function MobileLive({ sessions, directory, onGoLive }: { sessions: LiveSessionResponse[]; directory: CreatorSearchResponse[]; onGoLive: () => void }) {
   return (
     <section className="mobile-live">
-      <SectionTitle icon={<Radio />} title="Live Now" action={<button type="button">View all</button>} />
+      <SectionTitle icon={<Radio />} title="Live Now" action={<button type="button" onClick={onGoLive}>Go live</button>} />
       <div className="mobile-live-scroll">
-        {liveCreators.map((creator) => <button key={creator.name} type="button" onClick={onOpen}><span className="live-ring"><Avatar index={creator.avatar} size="lg" /></span><strong>{creator.name.split(" ")[0]}</strong><small>{creator.viewers}</small></button>)}
+        {sessions.length === 0 && <span className="quiet-copy">No live broadcasts</span>}
+        {sessions.map((session, index) => <button key={session.id} type="button" onClick={() => window.location.assign(`/live/${session.id}`)}><span className="live-ring"><Avatar index={index} size="lg" /></span><strong>{creatorDisplayName(session.creatorId, directory)}</strong><small>{session.title}</small></button>)}
       </div>
     </section>
   );
 }
 
-function DiscoveryRail({ navigate, followed, toggleFollow, setPlaying, playing, directory, openCreator }: { navigate: (view: View) => void; followed: Set<string>; toggleFollow: (creatorId: string) => void; setPlaying: (index: number | null) => void; playing: number | null; directory: CreatorSearchResponse[]; openCreator: (creatorId: string) => void }) {
+function DiscoveryRail({ navigate, followed, toggleFollow, directory, openCreator, clips }: { navigate: (view: View) => void; followed: Set<string>; toggleFollow: (creatorId: string) => void; directory: CreatorSearchResponse[]; openCreator: (creatorId: string) => void; clips: ClipResponse[] }) {
   return (
     <div className="rail-card discovery-rail">
       <SectionTitle icon={<Clapperboard />} title="Clips" action={<button type="button" onClick={() => navigate("clips")}>View all</button>} />
       <div className="rail-clips">
+        {clips.length === 0 && <p className="quiet-copy">No published clips yet.</p>}
         {clips.slice(0, 3).map((clip, index) => (
-          <button key={clip.title} className="rail-clip" type="button" onClick={() => setPlaying(playing === index ? null : index)}>
-            <Thumb index={clip.thumb}><span>{playing === index ? <Pause /> : <Play />}</span><em>{clip.duration}</em></Thumb>
-            <span><strong>{clip.title}</strong><small>{clip.creator} <Check /></small><small>{clip.views} views</small></span>
+          <button key={clip.id} className="rail-clip" type="button" onClick={() => clip.videoUrl && window.location.assign(`/clips/${clip.id}`)}>
+            <Thumb index={index % 6}>{clip.thumbnailUrl ? <img src={clip.thumbnailUrl} alt="" loading="lazy" /> : <span><Play /></span>}</Thumb>
+            <span><strong>{clip.title}</strong><small>{clip.caption ?? "Published clip"}</small></span>
           </button>
         ))}
       </div>
       <div className="rail-divider" />
       <SectionTitle icon={<Users />} title="Discover creators" action={<button type="button" onClick={() => navigate("explore")}>View all</button>} />
       <div className="creator-list">
-        {(directory.length ? directory : creators.map((creator, index) => ({ creatorId: creator.name, displayName: creator.name, bio: creator.bio, avatarUrl: null, coverImageUrl: null, tagline: null, whispersEnabled: true, followedByCurrentUser: false, avatar: index }))).map((creator, index) => <div className="creator-row" key={creator.creatorId}><button type="button" className="creator-row-open" onClick={() => openCreator(creator.creatorId)}><Avatar index={index} size="md" /><span><strong>{creator.displayName} <Check /></strong><small>{creator.bio}</small></span></button><button className={followed.has(creator.creatorId) ? "following" : ""} onClick={() => toggleFollow(creator.creatorId)} type="button">{followed.has(creator.creatorId) ? "Following" : "Follow"}</button></div>)}
+        {directory.length === 0 && <p className="quiet-copy">No creators are available yet.</p>}
+        {directory.map((creator, index) => <div className="creator-row" key={creator.creatorId}><button type="button" className="creator-row-open" onClick={() => openCreator(creator.creatorId)}><Avatar index={index} size="md" /><span><strong>{creator.displayName} <Check /></strong><small>{creator.bio}</small></span></button><button className={followed.has(creator.creatorId) ? "following" : ""} onClick={() => toggleFollow(creator.creatorId)} type="button">{followed.has(creator.creatorId) ? "Following" : "Follow"}</button></div>)}
       </div>
       <button className="muted-cta" onClick={() => navigate("explore")} type="button">Find more creators</button>
     </div>
@@ -493,29 +495,26 @@ function PostCard({ post, creatorName, onMedia, onThread, notify }: { post: Post
 }
 
 function PageHeader({ title, subtitle, onCreate }: { title: string; subtitle: string; onCreate: () => void }) {
-  return <div className="page-header"><div><span className="eyebrow">Whisper</span><h1>{title}</h1><p>{subtitle}</p></div><button className="gradient-cta" type="button" onClick={onCreate}><Plus /> Create</button></div>;
+  return <div className="page-header"><div><span className="eyebrow">Afterglow</span><h1>{title}</h1><p>{subtitle}</p></div><button className="gradient-cta" type="button" onClick={onCreate}><Plus /> Create</button></div>;
 }
 
-function ExploreView({ query, setQuery, followed, toggleFollow, onLive, navigate, directory, openCreator }: { query: string; setQuery: (v: string) => void; followed: Set<string>; toggleFollow: (creatorId: string) => void; onLive: () => void; navigate: (v: View) => void; directory: CreatorSearchResponse[]; openCreator: (creatorId: string) => void }) {
+function ExploreView({ query, setQuery, followed, toggleFollow, navigate, directory, openCreator, liveSessions }: { query: string; setQuery: (v: string) => void; followed: Set<string>; toggleFollow: (creatorId: string) => void; navigate: (v: View) => void; directory: CreatorSearchResponse[]; openCreator: (creatorId: string) => void; liveSessions: LiveSessionResponse[] }) {
   const filtered = directory.filter((creator) => `${creator.displayName} ${creator.bio ?? ""}`.toLowerCase().includes(query.toLowerCase()));
   return (
     <div className="content-stack">
       <label className="explore-search"><Search /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search creators, moments, or topics" /></label>
-      <section className="panel trend-panel"><SectionTitle icon={<TrendingUp />} title="Trending tonight" /><div className="trend-grid">{[["#AfterDark", "18.4K posts"], ["#CreativeProcess", "9.7K posts"], ["#CityStories", "6.2K posts"], ["#LiveSessions", "4.1K posts"]].map(([tag, count], i) => <button type="button" key={tag} onClick={() => setQuery(tag)}><span>{i + 1}</span><div><strong>{tag}</strong><small>{count}</small></div><ChevronDown /></button>)}</div></section>
       <section className="panel"><SectionTitle icon={<Sparkles />} title="Creators for you" />{filtered.length ? <div className="creator-cards">{filtered.map((creator, index) => <article key={creator.creatorId}><button type="button" className="creator-card-open" onClick={() => openCreator(creator.creatorId)}><Avatar index={index} size="xl" /><h3>{creator.displayName} <Check /></h3><p>{creator.bio}</p></button><button type="button" className={followed.has(creator.creatorId) ? "following" : "gradient-cta"} onClick={() => toggleFollow(creator.creatorId)}>{followed.has(creator.creatorId) ? "Following" : "Follow"}</button></article>)}</div> : <EmptyState icon={<Search />} title="No creators found" body="Try a different name or topic." />}</section>
-      <section className="panel"><SectionTitle icon={<Radio />} title="Live worlds" action={<button type="button" onClick={() => navigate("home")}>See all</button>} /><div className="live-cards">{liveCreators.slice(0, 3).map((creator) => <button key={creator.name} type="button" onClick={onLive}><Thumb index={creator.thumb}><span className="live-label">LIVE</span><div><Avatar index={creator.avatar} size="sm" /><strong>{creator.name}</strong></div></Thumb><h3>{creator.topic}</h3><small><Users /> {creator.viewers} watching</small></button>)}</div></section>
+      <section className="panel"><SectionTitle icon={<Radio />} title="Live worlds" action={<button type="button" onClick={() => navigate("home")}>Home</button>} />{liveSessions.length ? <div className="live-cards">{liveSessions.slice(0, 3).map((session, index) => <button key={session.id} type="button" onClick={() => window.location.assign(`/live/${session.id}`)}><Thumb index={index % 6}><span className="live-label">LIVE</span><div><Avatar index={index} size="sm" /><strong>{creatorDisplayName(session.creatorId, directory)}</strong></div></Thumb><h3>{session.title}</h3>{session.description && <small>{session.description}</small>}</button>)}</div> : <EmptyState icon={<Radio />} title="No live broadcasts" body="Active broadcasts will appear here." />}</section>
     </div>
   );
 }
 
-function ClipsView({ playing, setPlaying, openEditor, openLightbox }: { playing: number | null; setPlaying: (v: number | null) => void; openEditor: () => void; openLightbox: (url: string, title?: string) => void }) {
+function ClipsView({ clips, playing, setPlaying, openEditor, openLightbox }: { clips: ClipResponse[]; playing: number | null; setPlaying: (v: number | null) => void; openEditor: () => void; openLightbox: (url: string, title?: string) => void }) {
+  const featured = clips[0] ?? null;
   return (
     <div className="content-stack">
-      <section className="featured-clip">
-        <Thumb index={0} className="featured-visual"><button type="button" onClick={() => setPlaying(playing === 100 ? null : 100)} aria-label={playing === 100 ? "Pause featured clip" : "Play featured clip"}>{playing === 100 ? <Pause /> : <Play />}</button><span>0:28</span></Thumb>
-        <div><span className="eyebrow">Featured clip</span><h2>Rainy night in the city</h2><p>A quiet walk through neon reflections, clipped from Maya’s live stream.</p><div className="inline-author"><Avatar index={0} size="sm" /><strong>Maya Chen</strong><Check /></div><div className="clip-actions"><button className="gradient-cta" type="button" onClick={() => setPlaying(playing === 100 ? null : 100)}>{playing === 100 ? <Pause /> : <Play />}{playing === 100 ? "Pause" : "Watch"}</button><button className="secondary-cta" type="button" onClick={openEditor}><Film /> Open clipper</button></div></div>
-      </section>
-      <section className="panel"><SectionTitle icon={<Clapperboard />} title="Fresh clips" action={<button type="button" onClick={openEditor}>Create a clip</button>} /><div className="clip-grid">{clips.map((clip, index) => <article key={clip.title}><button type="button" className="clip-visual" onClick={() => { setPlaying(playing === index ? null : index); openLightbox("", clip.title); }}><Thumb index={clip.thumb}><span>{playing === index ? <Pause /> : <Play />}</span><em>{clip.duration}</em></Thumb></button><h3>{clip.title}</h3><div><span>{clip.creator} <Check /></span><small>{clip.views} views</small></div></article>)}</div></section>
+      {featured && <section className="featured-clip"><Thumb index={0} className="featured-visual">{featured.thumbnailUrl && <img src={featured.thumbnailUrl} alt="" loading="lazy" />}<button type="button" onClick={() => featured.videoUrl && openLightbox(featured.videoUrl, featured.title)} aria-label="Play featured clip"><Play /></button></Thumb><div><span className="eyebrow">Featured clip</span><h2>{featured.title}</h2><p>{featured.caption ?? "Published clip"}</p><div className="clip-actions"><button className="gradient-cta" type="button" onClick={() => featured.videoUrl && openLightbox(featured.videoUrl, featured.title)} disabled={!featured.videoUrl}><Play />Watch</button><button className="secondary-cta" type="button" onClick={openEditor}><Film /> Open clipper</button></div></div></section>}
+      <section className="panel"><SectionTitle icon={<Clapperboard />} title="Fresh clips" action={<button type="button" onClick={openEditor}>Create a clip</button>} />{clips.length ? <div className="clip-grid">{clips.map((clip, index) => <article key={clip.id}><button type="button" className="clip-visual" onClick={() => { setPlaying(playing === index ? null : index); if (clip.videoUrl) openLightbox(clip.videoUrl, clip.title); }}><Thumb index={index % 6}>{clip.thumbnailUrl ? <img src={clip.thumbnailUrl} alt="" loading="lazy" /> : <span>{playing === index ? <Pause /> : <Play />}</span>}</Thumb></button><h3>{clip.title}</h3><div><span>{clip.caption ?? "Published clip"}</span></div></article>)}</div> : <EmptyState icon={<Clapperboard />} title="No published clips" body="Published clips will appear here." />}</section>
     </div>
   );
 }
@@ -596,7 +595,7 @@ function DirectMessagesView({ messages, setMessages, selectedMessageId, setSelec
   return <div className="private-inbox"><div className="message-list">{conversations.map((conversation, index) => <button type="button" key={conversation.otherUserId ?? conversation.message.id} className={conversation.otherUserId === otherUserId ? "active" : ""} onClick={() => setSelectedMessageId(conversation.message.id)}><Avatar index={index} size="md" /><span><strong>{conversation.displayName}{conversation.unread && <i />}</strong><small>{conversation.message.message}</small></span></button>)}</div><section className="message-detail"><div className="message-detail-head"><Avatar index={Math.max(conversations.findIndex((conversation) => conversation.otherUserId === otherUserId), 0)} size="lg" /><div><span className="eyebrow">Messages</span><h2>{otherDisplayName ?? "Message"}</h2><small>Private conversation</small></div><IconButton label="Message options"><Ellipsis /></IconButton></div><div className="message-thread" aria-live="polite">{threadMessages.map((message) => { const incoming = message.recipientCreatorId === creatorId; return <div className={`message-bubble ${incoming ? "incoming" : "outgoing"}`} key={message.id}><span>{message.message}</span><time>{new Date(message.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time></div>; })}</div><form className="message-reply" onSubmit={sendReply}><input value={reply} onChange={(event) => setReply(event.target.value)} placeholder={`Reply to ${otherDisplayName ?? "this person"}...`} /><button className="gradient-cta" type="submit" disabled={!reply.trim() || sending}><Send /></button></form></section></div>;
 }
 
-function ProfileView({ tab, setTab, openSettings, editProfile, newPost, goLive, profile, posts, followingCreators, toggleFollow, openCreator, openLightbox }: { tab: "posts" | "media" | "clips"; setTab: (v: "posts" | "media" | "clips") => void; openSettings: () => void; editProfile: () => void; newPost: () => void; goLive: () => void; profile: CreatorProfileResponse | null; posts: PostResponse[]; followingCreators: CreatorSearchResponse[]; toggleFollow: (creatorId: string) => void; openCreator: (creatorId: string) => void; openLightbox: (url: string, title?: string) => void }) {
+function ProfileView({ tab, setTab, openSettings, editProfile, newPost, goLive, profile, posts, clips, followingCreators, toggleFollow, openCreator, openLightbox }: { tab: "posts" | "media" | "clips"; setTab: (v: "posts" | "media" | "clips") => void; openSettings: () => void; editProfile: () => void; newPost: () => void; goLive: () => void; profile: CreatorProfileResponse | null; posts: PostResponse[]; clips: ClipResponse[]; followingCreators: CreatorSearchResponse[]; toggleFollow: (creatorId: string) => void; openCreator: (creatorId: string) => void; openLightbox: (url: string, title?: string) => void }) {
   const [showFollowing, setShowFollowing] = useState(false);
   const stats = [
     { label: "Posts", value: posts.length },
@@ -609,7 +608,7 @@ function ProfileView({ tab, setTab, openSettings, editProfile, newPost, goLive, 
       <div className="profile-tabs" role="tablist"><button className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")} type="button">Posts & Public Answers</button><button className={tab === "media" ? "active" : ""} onClick={() => setTab("media")} type="button">Media</button><button className={tab === "clips" ? "active" : ""} onClick={() => setTab("clips")} type="button">Clips</button></div>
       {tab === "posts" && <div className="profile-posts">{posts.length ? posts.map((post) => <article className="mini-post panel" key={post.id}><div><Avatar index={0} size="md" /><span><strong>{profile?.displayName ?? "Creator"}</strong><small>Public post · {new Date(post.publishedAt ?? post.createdAt).toLocaleDateString()}</small></span></div><p>{post.content}</p>{post.mediaUrl && (post.mediaUrl.match(/\.(mp4|webm|mov|ogg)(\?|$)/i) ? <video className="mini-video" src={post.mediaUrl} controls preload="metadata" /> : <button type="button" className="profile-image-button" onClick={() => openLightbox(post.mediaUrl!, post.title)} aria-label="Open media"><img src={post.mediaUrl} alt={post.title} /></button>)}</article>) : <EmptyState icon={<Plus />} title="No posts yet" body="Create your first post to share it here." action="Create post" onAction={newPost} />}</div>}
       {tab === "media" && (posts.some((post) => post.mediaUrl) ? <div className="media-grid">{posts.filter((post) => post.mediaUrl).map((post) => post.mediaUrl?.match(/\.(mp4|webm|mov|ogg)(\?|$)/i) ? <video key={post.id} className="media-video" src={post.mediaUrl} controls preload="metadata" /> : <button key={post.id} type="button" className="profile-media-button" onClick={() => openLightbox(post.mediaUrl!, post.title)} aria-label={`Open ${post.title}`}><img className="profile-media-image" src={post.mediaUrl!} alt={post.title} /></button>)}</div> : <EmptyState icon={<ImageIcon />} title="No media yet" body="Photos and videos from your published posts will appear here." />)}
-      {tab === "clips" && <div className="clip-grid profile-clips">{clips.slice(0, 3).map((clip) => <button key={clip.title} type="button" onClick={() => openLightbox("", clip.title)}><Thumb index={clip.thumb}><em>{clip.duration}</em></Thumb><h3>{clip.title}</h3><small>{clip.views} views</small></button>)}</div>}
+      {tab === "clips" && (clips.length ? <div className="clip-grid profile-clips">{clips.map((clip, index) => <button key={clip.id} type="button" onClick={() => clip.videoUrl && openLightbox(clip.videoUrl, clip.title)}><Thumb index={index % 6}>{clip.thumbnailUrl && <img src={clip.thumbnailUrl} alt="" loading="lazy" />}</Thumb><h3>{clip.title}</h3>{clip.caption && <small>{clip.caption}</small>}</button>)}</div> : <EmptyState icon={<Clapperboard />} title="No published clips" body="Published clips will appear here." />)}
     </div>
   );
 }
@@ -620,16 +619,18 @@ function formatCount(value: number): string {
   return String(value);
 }
 
-function ModalLayer({ modal, close, postDraft, setPostDraft, publishPost, settings, setSettings, notify, selectedReply, media, setMedia, busy, profile, setProfile, threadPost, lightbox, selectedNotification }: { modal: Exclude<Modal, null>; close: () => void; postDraft: string; setPostDraft: (v: string) => void; publishPost: () => void; settings: { privateAccount: boolean; activity: boolean; push: boolean; autoplay: boolean; reducedMotion: boolean }; setSettings: (v: { privateAccount: boolean; activity: boolean; push: boolean; autoplay: boolean; reducedMotion: boolean }) => void; notify: (v: string) => void; selectedReply: ReplyResponse | null; media: File | null; setMedia: (file: File | null) => void; busy: boolean; profile: CreatorProfileResponse | null; setProfile: (profile: CreatorProfileResponse) => void; threadPost: PostResponse | null; lightbox: { url: string; title?: string } | null; selectedNotification: { title: string; body: string; kind: "activity" | "system" } | null }) {
-  const title = { create: "Create a post", settings: "Settings", "edit-profile": "Edit profile", "clip-editor": "Clip editor", "public-answer": "Create a Public Answer", thread: "Post & replies", lightbox: lightbox?.title ?? "Media", "inbox-item": selectedNotification?.title ?? "Notification" }[modal];
+function creatorDisplayName(creatorId: string, directory: CreatorSearchResponse[]): string {
+  return directory.find((creator) => creator.creatorId === creatorId)?.displayName ?? "Creator";
+}
+
+function ModalLayer({ modal, close, postDraft, setPostDraft, publishPost, notify, selectedReply, media, setMedia, busy, profile, setProfile, threadPost, lightbox, selectedNotification }: { modal: Exclude<Modal, null>; close: () => void; postDraft: string; setPostDraft: (v: string) => void; publishPost: () => void; notify: (v: string) => void; selectedReply: ReplyResponse | null; media: File | null; setMedia: (file: File | null) => void; busy: boolean; profile: CreatorProfileResponse | null; setProfile: (profile: CreatorProfileResponse) => void; threadPost: PostResponse | null; lightbox: { url: string; title?: string } | null; selectedNotification: { title: string; body: string; kind: "activity" | "system" } | null }) {
+  const title = { create: "Create a post", "edit-profile": "Edit profile", "public-answer": "Create a Public Answer", thread: "Post & replies", lightbox: lightbox?.title ?? "Media", "inbox-item": selectedNotification?.title ?? "Notification" }[modal];
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <section className={`modal modal-${modal}`} role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div className="modal-head"><div><span className="eyebrow">Whisper</span><h2 id="modal-title">{title}</h2></div><IconButton label="Close" onClick={close}><X /></IconButton></div>
+        <div className="modal-head"><div><span className="eyebrow">Afterglow</span><h2 id="modal-title">{title}</h2></div><IconButton label="Close" onClick={close}><X /></IconButton></div>
         {modal === "create" && <CreateModal draft={postDraft} setDraft={setPostDraft} publish={publishPost} media={media} setMedia={setMedia} busy={busy} />}
-        {modal === "settings" && <SettingsModal settings={settings} setSettings={setSettings} notify={notify} />}
         {modal === "edit-profile" && <EditProfileModal close={close} notify={notify} profile={profile} setProfile={setProfile} />}
-        {modal === "clip-editor" && <ClipEditor close={close} notify={notify} />}
         {modal === "public-answer" && selectedReply && <PublicAnswerModal reply={selectedReply} close={close} notify={notify} />}
         {modal === "thread" && threadPost && <ThreadModal post={threadPost} creatorName={profile?.displayName ?? "Creator"} />}
         {modal === "lightbox" && lightbox && <LightboxModal url={lightbox.url} title={lightbox.title} />}
@@ -658,8 +659,6 @@ function NotificationDetailModal({ item }: { item: { title: string; body: string
 }
 
 function CreateModal({ draft, setDraft, publish, media, setMedia, busy }: { draft: string; setDraft: (v: string) => void; publish: () => void; media: File | null; setMedia: (file: File | null) => void; busy: boolean }) {
-  const [allowReplies, setAllowReplies] = useState(true);
-  const [allowClips, setAllowClips] = useState(true);
   const [mediaError, setMediaError] = useState("");
   const [previewUrl, setPreviewUrl] = useState(() => media ? URL.createObjectURL(media) : "");
 
@@ -690,12 +689,7 @@ function CreateModal({ draft, setDraft, publish, media, setMedia, busy }: { draf
     setMediaError("");
   };
 
-  return <div className="modal-body create-modal-body"><div className="modal-author"><Avatar index={0} size="md" /><span><strong>Creator</strong><button type="button"><Globe2 />Everyone <ChevronDown /></button></span></div><textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What’s happening in your world?" rows={6} />{previewUrl && <div className="upload-preview">{media?.type.startsWith("video/") ? <video src={previewUrl} controls /> : <img src={previewUrl} alt="Selected upload preview" />}</div>}<label className="upload-zone"><Upload /><span><strong>{media ? media.name : "Add a photo or video"}</strong><small>Images and video up to 50 MB</small></span><input className="sr-only" type="file" accept="image/*,video/*" onChange={(event) => selectMedia(event.target.files?.[0] ?? null)} /></label>{mediaError && <div className="upload-error" role="alert">{mediaError}</div>}<div className="setting-row"><span><MessageCircle /><span><strong>Allow replies</strong><small>People can respond publicly or just to you</small></span></span><Toggle checked={allowReplies} onChange={() => setAllowReplies(!allowReplies)} label="Allow replies" /></div><div className="setting-row"><span><Clapperboard /><span><strong>Allow clipping</strong><small>People can create clips from this post</small></span></span><Toggle checked={allowClips} onChange={() => setAllowClips(!allowClips)} label="Allow clipping" /></div><div className="modal-footer"><div>{media && <button type="button" className="secondary-cta" onClick={removeMedia}>Remove media</button>}</div><button className="gradient-cta" disabled={!draft.trim() || busy} onClick={publish} type="button">{busy ? "Publishing…" : media ? "Upload & publish" : "Publish"}</button></div></div>;
-}
-
-function SettingsModal({ settings, setSettings, notify }: { settings: { privateAccount: boolean; activity: boolean; push: boolean; autoplay: boolean; reducedMotion: boolean }; setSettings: (v: typeof settings) => void; notify: (v: string) => void }) {
-  const update = (key: keyof typeof settings) => setSettings({ ...settings, [key]: !settings[key] });
-  return <div className="modal-body settings-body"><h3>Privacy</h3><div className="setting-row"><span><Lock /><span><strong>Private account</strong><small>Approve who can follow and see your posts</small></span></span><Toggle checked={settings.privateAccount} onChange={() => update("privateAccount")} label="Private account" /></div><div className="setting-row"><span><Eye /><span><strong>Activity status</strong><small>Let people know when you’re active</small></span></span><Toggle checked={settings.activity} onChange={() => update("activity")} label="Activity status" /></div><h3>Experience</h3><div className="setting-row"><span><Bell /><span><strong>Push notifications</strong><small>Replies, follows, lives, and creator messages</small></span></span><Toggle checked={settings.push} onChange={() => update("push")} label="Push notifications" /></div><div className="setting-row"><span><Play /><span><strong>Autoplay clips</strong><small>Play video when it enters your feed</small></span></span><Toggle checked={settings.autoplay} onChange={() => update("autoplay")} label="Autoplay clips" /></div><div className="setting-row"><span><Moon /><span><strong>Reduce motion</strong><small>Limit animation and smooth transitions</small></span></span><Toggle checked={settings.reducedMotion} onChange={() => update("reducedMotion")} label="Reduce motion" /></div><h3>Account & safety</h3>{[[Shield, "Security"], [EyeOff, "Muted and blocked accounts"], [Upload, "Download your data"], [Flag, "Help and reporting"]].map(([Icon, label]) => { const C = Icon as typeof Shield; return <button className="settings-link" type="button" key={String(label)} onClick={() => notify(`${label} opened`)}><C /><span>{String(label)}</span><ChevronDown /></button>; })}<button className="delete-button" type="button" onClick={() => notify("Account deletion requires email confirmation")}>Delete account</button></div>;
+  return <div className="modal-body create-modal-body"><div className="modal-author"><Avatar index={0} size="md" /><span><strong>Creator</strong><span><Globe2 />Everyone</span></span></div><textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What’s happening in your world?" rows={6} />{previewUrl && <div className="upload-preview">{media?.type.startsWith("video/") ? <video src={previewUrl} controls /> : <img src={previewUrl} alt="Selected upload preview" />}</div>}<label className="upload-zone"><Upload /><span><strong>{media ? media.name : "Add a photo or video"}</strong><small>Images up to 10 MB or video up to 50 MB</small></span><input className="sr-only" type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm" onChange={(event) => selectMedia(event.target.files?.[0] ?? null)} /></label>{mediaError && <div className="upload-error" role="alert">{mediaError}</div>}<div className="modal-footer"><div>{media && <button type="button" className="secondary-cta" onClick={removeMedia}>Remove media</button>}</div><button className="gradient-cta" disabled={!draft.trim() || busy} onClick={publish} type="button">{busy ? "Publishing…" : media ? "Upload & publish" : "Publish"}</button></div></div>;
 }
 
 function EditProfileModal({ close, notify, profile, setProfile }: { close: () => void; notify: (v: string) => void; profile: CreatorProfileResponse | null; setProfile: (profile: CreatorProfileResponse) => void }) {
@@ -704,10 +698,6 @@ function EditProfileModal({ close, notify, profile, setProfile }: { close: () =>
   return <div className="modal-body form-body"><div className="edit-avatar"><Avatar index={0} size="xl" /></div><label>Name<input value={name} onChange={(e) => setName(e.target.value)} /></label><label>Bio<textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={3} /><small>{bio.length}/500</small></label><div className="modal-footer"><button className="secondary-cta" type="button" onClick={close}>Cancel</button><button className="gradient-cta" type="button" disabled={!name.trim() || saving} onClick={() => void save()}>{saving ? "Saving…" : "Save changes"}</button></div></div>;
 }
 
-function ClipEditor({ close, notify }: { close: () => void; notify: (v: string) => void }) {
-  const [start, setStart] = useState(12); const [end, setEnd] = useState(40); const [caption, setCaption] = useState("Rainy night in the city");
-  return <div className="modal-body clip-editor"><div className="editor-preview"><Thumb index={0}><Play /></Thumb></div><div className="timeline"><div className="timeline-track"><span style={{ left: `${start}%`, width: `${end - start}%` }} /></div><div><label>Start <input type="number" value={start} min={0} max={end - 1} onChange={(e) => setStart(Number(e.target.value))} />s</label><label>End <input type="number" value={end} min={start + 1} max={60} onChange={(e) => setEnd(Number(e.target.value))} />s</label></div></div><label>Caption<input value={caption} onChange={(e) => setCaption(e.target.value)} /></label><div className="setting-row"><span><Volume2 /><span><strong>Include original audio</strong><small>Credit is added automatically</small></span></span><Toggle checked={true} onChange={() => notify("Audio setting updated")} label="Include audio" /></div><div className="modal-footer"><button className="secondary-cta" type="button" onClick={close}>Cancel</button><button className="gradient-cta" type="button" onClick={() => { notify("Clip published"); close(); }}><Clapperboard />Publish clip</button></div></div>;
-}
 
 function PublicAnswerModal({ reply, close, notify }: { reply: ReplyResponse; close: () => void; notify: (v: string) => void }) {
   const [answer, setAnswer] = useState(""); const [quotedText, setQuotedText] = useState(reply.text); const [publishing, setPublishing] = useState(false);
