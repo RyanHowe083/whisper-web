@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import { apiClient } from "@/lib/api/client";
 import type { NotificationResponse, UnreadCountResponse } from "@/lib/types/api";
+import Icon from "@/components/Icon";
 
 export default function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
@@ -38,6 +38,13 @@ export default function NotificationBell() {
     return () => clearInterval(interval);
   }, [fetchCount]);
 
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [open]);
+
   const handleOpen = async () => {
     setOpen((v) => !v);
     if (!open) {
@@ -59,13 +66,15 @@ export default function NotificationBell() {
       <button
         onClick={handleOpen}
         aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
+        aria-expanded={open}
+        className="icon-button"
         style={{
           position: "relative", background: "none", border: "none", cursor: "pointer",
           padding: "6px 8px", borderRadius: "var(--radius-pill)", color: "var(--slate)",
           fontSize: 18, lineHeight: 1, display: "flex", alignItems: "center",
         }}
       >
-        🔔
+        <Icon name="bell" />
         {unreadCount > 0 && (
           <span style={{
             position: "absolute", top: 2, right: 2,
@@ -85,7 +94,7 @@ export default function NotificationBell() {
             style={{ position: "fixed", inset: 0, zIndex: 200 }}
             aria-hidden
           />
-          <div style={{
+          <div role="dialog" aria-label="Notifications" style={{
             position: "absolute", right: 0, top: "calc(100% + 8px)", zIndex: 201,
             width: 340, maxHeight: 480, overflowY: "auto",
             background: "var(--surface)", border: "1px solid var(--border)",

@@ -18,7 +18,9 @@ npm install
 
 | Variable | Description | Example |
 |---|---|---|
-| `NEXT_PUBLIC_API_BASE_URL` | Backend API base URL | `http://localhost:8080/api` |
+| `BACKEND_URL` | Backend API base URL (server-side only, used by Next.js rewrites) | `http://localhost:8080` |
+
+All API requests from the browser use relative URLs (`/api/...`) and are proxied through Next.js rewrites to `BACKEND_URL`. This means only port 3000 needs to be exposed — the backend port is never accessed directly by the browser.
 
 ## Development
 

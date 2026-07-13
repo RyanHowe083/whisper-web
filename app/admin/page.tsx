@@ -6,7 +6,7 @@ export default function AdminPage() {
   return (
     <div>
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>Admin</h1>
-      <p style={{ color: "var(--muted)", fontSize: 14, marginBottom: 32 }}>Whisper platform administration</p>
+      <p style={{ color: "var(--muted)", fontSize: 14, marginBottom: 32 }}>Afterglow platform administration</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16 }}>
         {[
           { href: "/admin/moderation", label: "Moderation Queue", desc: "Review reported content" },

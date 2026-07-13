@@ -6,18 +6,16 @@ import type { StitchResponse } from "@/lib/types/api";
 
 interface StitchFormProps {
   whisperId: string;
-  originalMessage: string;
   onComplete: () => void;
   onCancel: () => void;
 }
 
 export default function StitchForm({
   whisperId,
-  originalMessage,
   onComplete,
   onCancel,
 }: StitchFormProps) {
-  const [publicPrompt, setPublicPrompt] = useState(originalMessage);
+  const [publicPrompt, setPublicPrompt] = useState("");
   const [publicResponse, setPublicResponse] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +46,7 @@ export default function StitchForm({
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("Failed to create stitch.");
+        setError("Failed to create public answer.");
       }
     } finally {
       setSubmitting(false);
@@ -68,7 +66,7 @@ export default function StitchForm({
           textAlign: "center",
         }}
       >
-        Stitch published successfully.
+        Public Answer published successfully.
       </div>
     );
   }
@@ -101,7 +99,7 @@ export default function StitchForm({
           marginBottom: "var(--space-sm)",
         }}
       >
-        Create Stitch
+        Create Public Answer
       </h3>
 
       <p
@@ -112,7 +110,7 @@ export default function StitchForm({
           lineHeight: "var(--line-normal)",
         }}
       >
-        Turn this reply into a public post. The replier's identity is never revealed.
+        Turn this reply into a public post. The sender&apos;s identity is never revealed.
       </p>
 
       {error && (
@@ -137,6 +135,7 @@ export default function StitchForm({
           value={publicPrompt}
           onChange={(e) => setPublicPrompt(e.target.value)}
           rows={3}
+          placeholder="Write a public-safe summary. Do not include names or identifying details."
           style={textareaStyle}
         />
       </div>
@@ -168,7 +167,7 @@ export default function StitchForm({
             cursor: canSubmit ? "pointer" : "not-allowed",
           }}
         >
-          {submitting ? "Publishing…" : "Publish Stitch"}
+          {submitting ? "Publishing…" : "Publish Public Answer"}
         </button>
         <button
           onClick={onCancel}

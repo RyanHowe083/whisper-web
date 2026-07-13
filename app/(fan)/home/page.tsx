@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { apiClient, ApiError } from "@/lib/api/client";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
-import type { FeedItemResponse, FanInboxItemResponse, FollowStatusResponse, FeedPageResponse } from "@/lib/types/api";
+import type { FeedItemResponse, FollowStatusResponse, FeedPageResponse, WhisperResponse, LiveSessionResponse } from "@/lib/types/api";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import TimeDisplay from "@/components/TimeDisplay";
 import AvatarDisplay from "@/components/AvatarDisplay";
@@ -29,8 +29,21 @@ function getServerSnap(): DevIdentity { return cachedId; }
 function InlineReply({ postId, creatorId, creatorName }: { postId: string; creatorId: string; creatorName: string }) {
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [thread, setThread] = useState<WhisperResponse[]>([]);
+  const [threadLoaded, setThreadLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const loadThread = useCallback(async () => {
+    try {
+      const data = await apiClient.get<WhisperResponse[]>(`/api/fan/posts/${encodeURIComponent(postId)}/whispers`);
+      setThread(data);
+      setThreadLoaded(true);
+    } catch {
+      setThreadLoaded(true);
+    }
+  }, [postId]);
+
+  useEffect(() => { loadThread(); }, [loadThread]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,8 +56,7 @@ function InlineReply({ postId, creatorId, creatorName }: { postId: string; creat
         message: message.trim(),
       });
       setMessage("");
-      setSent(true);
-      setTimeout(() => setSent(false), 3000);
+      await loadThread();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to send.");
     } finally {
@@ -52,38 +64,55 @@ function InlineReply({ postId, creatorId, creatorName }: { postId: string; creat
     }
   };
 
-    if (sent) {
-    return (
-      <div style={{ borderTop: "1px solid var(--border)", padding: "10px 20px", background: "var(--canvas)", fontSize: 13, color: "var(--success)", fontWeight: 600, textAlign: "center" as const }}>
-        ✓ Reply sent
-      </div>
-    );
-    }
-
   return (
-    <div style={{ borderTop: "1px solid var(--border)", padding: "12px 20px", background: "var(--canvas)" }} onClick={(e) => e.stopPropagation()}>
-      <form onSubmit={handleSubmit} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
-        <div style={{ flex: 1 }}>
-          <textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder={`Reply to ${creatorName}…`}
-            className="field-textarea"
-            rows={2}
-            maxLength={2000}
-            style={{ resize: "none" as const, fontSize: 13 }}
-          />
-          {error && <div style={{ fontSize: 12, color: "var(--danger)", marginTop: 2 }}>{error}</div>}
+    <div style={{ borderTop: "1px solid var(--border)", background: "var(--canvas)" }} onClick={(e) => e.stopPropagation()}>
+      {threadLoaded && thread.length > 0 && (
+        <div style={{ padding: "12px 20px 0", display: "flex", flexDirection: "column" as const, gap: 8 }}>
+          {thread.map((w) => (
+            <div key={w.id}>
+              <div style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.5, padding: "6px 10px", background: "var(--surface)", borderRadius: 8, border: "1px solid var(--border)" }}>
+                <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", marginBottom: 2 }}>You</div>
+                {w.message}
+              </div>
+              {w.replyMessage && (
+                <div style={{ fontSize: 13, color: "var(--ink)", lineHeight: 1.5, padding: "6px 10px", background: "var(--soft-lavender)", borderRadius: 8, marginTop: 4, marginLeft: 16 }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: "var(--purple)", marginBottom: 2 }}>{creatorName}</div>
+                  {w.replyMessage}
+                </div>
+              )}
+              {w.creatorReaction && !w.replyMessage && (
+                <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2, marginLeft: 10 }}>
+                  Reacted: {w.creatorReaction === "LOVE" ? "❤️" : w.creatorReaction === "WOW" ? "😮" : w.creatorReaction === "THANKS" ? "🙏" : w.creatorReaction}
+                </div>
+              )}
+            </div>
+          ))}
         </div>
-        <button
-          type="submit"
-          disabled={submitting || !message.trim()}
-          className="btn btn-primary btn-sm"
-          style={{ alignSelf: "flex-end", flexShrink: 0 }}
-        >
-          {submitting ? "…" : "Reply"}
-        </button>
-      </form>
+      )}
+      <div style={{ padding: "12px 20px" }}>
+        <form onSubmit={handleSubmit} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+          <div style={{ flex: 1 }}>
+            <textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder={`Reply to ${creatorName}…`}
+              className="field-textarea"
+              rows={2}
+              maxLength={2000}
+              style={{ resize: "none" as const, fontSize: 13 }}
+            />
+            {error && <div style={{ fontSize: 12, color: "var(--danger)", marginTop: 2 }}>{error}</div>}
+          </div>
+          <button
+            type="submit"
+            disabled={submitting || !message.trim()}
+            className="btn btn-primary btn-sm"
+            style={{ alignSelf: "flex-end", flexShrink: 0 }}
+          >
+            {submitting ? "…" : "Reply"}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
@@ -117,7 +146,7 @@ function FeedCard({
       creatorId: item.creatorId,
       feedSource: "HOME",
     }).catch(() => {});
-  }, []);
+  }, [item.creatorId, item.itemId, item.itemType]);
 
   const handleCardClick = () => {
     if ((!isPost || isOwnPost) && item.destinationUrl) router.push(item.destinationUrl);
@@ -209,31 +238,6 @@ function FeedCard({
   );
 }
 
-function RecentWhispersSummary({ userId }: { userId: string }) {
-  const [inbox, setInbox] = useState<FanInboxItemResponse[]>([]);
-  useEffect(() => {
-    apiClient.get<FanInboxItemResponse[]>("/api/fan/inbox").then(setInbox).catch(() => {});
-  }, [userId]);
-
-  if (inbox.length === 0) return null;
-  const waiting = inbox.filter((i) => i.status === "CREATED").length;
-  const replied = inbox.filter((i) => i.status === "REPLIED").length;
-
-  return (
-    <div className="card" style={{ padding: "16px 20px", marginBottom: 24 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-        <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>My Whispers</span>
-        <Link href="/inbox" style={{ fontSize: 12, color: "var(--purple)", fontWeight: 600 }}>View all →</Link>
-      </div>
-      <div style={{ display: "flex", gap: 12 }}>
-        {waiting > 0 && <span className="chip chip-new">{waiting} waiting</span>}
-        {replied > 0 && <span className="chip chip-replied">{replied} replied</span>}
-        <span className="chip">{inbox.length} total</span>
-      </div>
-    </div>
-  );
-}
-
 export default function HomeFanPage() {
   const identity = useSyncExternalStore(subscribe, getSnap, getServerSnap);
   const [feed, setFeed] = useState<FeedItemResponse[]>([]);
@@ -241,6 +245,7 @@ export default function HomeFanPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [followedCreatorIds, setFollowedCreatorIds] = useState<Set<string>>(new Set());
+  const [liveSessions, setLiveSessions] = useState<LiveSessionResponse[]>([]);
 
   useEffect(() => {
     if (!identity.userId) return;
@@ -259,7 +264,7 @@ export default function HomeFanPage() {
     try {
       const url = `/api/fan/feed?limit=${FEED_LIMIT}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
       const response = await fetch(
-        (process.env.NEXT_PUBLIC_API_BASE_URL ?? "") + url,
+        url,
         {
           headers: {
             "Content-Type": "application/json",
@@ -293,6 +298,7 @@ export default function HomeFanPage() {
   }, [identity.userId, identity.creatorId]);
 
   useEffect(() => { fetchFeed(); }, [fetchFeed]);
+  useEffect(() => { apiClient.get<LiveSessionResponse[]>("/api/live/active").then(setLiveSessions).catch(() => setLiveSessions([])); }, []);
 
   const handleLoadMore = () => {
     if (nextCursor) fetchFeed(nextCursor, true);
@@ -323,17 +329,20 @@ export default function HomeFanPage() {
   }
 
   return (
-    <div style={{ maxWidth: "var(--content-wide)", margin: "0 auto", padding: "32px 24px" }}>
+    <div className="screen-shell">
       <div style={{ marginBottom: 24 }}>
         <h1 style={{ fontSize: "clamp(22px,3.5vw,30px)", fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 4 }}>
           Home
         </h1>
-        <p style={{ fontSize: 14, color: "var(--muted)" }}>
-          Posts from people you follow, suggested content, and active posts.
-        </p>
+        <div className="tabs" style={{ marginTop: 14 }}><Link href="/home" className="tab active">For You</Link><Link href="/following" className="tab">Following</Link></div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 24, alignItems: "start" }}>
+      <div className="three-column">
+        <aside className="rail" aria-label="Live now">
+          <h2 className="rail-title">Live Now</h2>
+          {liveSessions.length === 0 ? <div className="surface" style={{ padding: 16, color: "var(--muted)", fontSize: 13 }}>No one is live right now.</div> : liveSessions.slice(0, 5).map((session) => <Link key={session.id} href={`/live/${session.id}`} className="surface" style={{ padding: 14, color: "var(--ink)" }}><span className="status-dot" style={{ display: "inline-block", marginRight: 8 }} /><strong style={{ fontSize: 13 }}>{session.title}</strong></Link>)}
+          <Link href="/live" className="btn btn-secondary btn-sm">Explore live</Link>
+        </aside>
         <div>
           {feed.length === 0 ? (
             <div className="card" style={{ padding: "48px 28px", textAlign: "center" }}>
@@ -379,20 +388,20 @@ export default function HomeFanPage() {
           )}
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <aside className="rail" aria-label="Discover">
           <div className="card" style={{ padding: "16px 20px" }}>
-            <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ink)", marginBottom: 12 }}>Quick Links</h3>
+            <h3 style={{ fontSize: 13, fontWeight: 700, color: "var(--ink)", marginBottom: 12 }}>Discover</h3>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <Link href="/inbox" style={{ fontSize: 14, color: "var(--purple)", fontWeight: 500 }}>✉ Messages</Link>
-              <Link href="/search" style={{ fontSize: 14, color: "var(--purple)", fontWeight: 500 }}>🔍 Find People</Link>
-              <Link href="/creator/posts" style={{ fontSize: 14, color: "var(--purple)", fontWeight: 500 }}>✏ My Posts</Link>
+              <Link href="/clips" style={{ fontSize: 14, color: "var(--purple)", fontWeight: 500 }}>Featured clips</Link>
+              <Link href="/search" style={{ fontSize: 14, color: "var(--purple)", fontWeight: 500 }}>Find creators</Link>
+              <Link href="/creator/posts" style={{ fontSize: 14, color: "var(--purple)", fontWeight: 500 }}>Create a post</Link>
             </div>
           </div>
 
           <div className="privacy-notice">
-            🔒 Your feed is private. Others cannot see your activity.
+            Your feed activity is private.
           </div>
-        </div>
+        </aside>
       </div>
     </div>
   );

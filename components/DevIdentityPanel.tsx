@@ -110,7 +110,7 @@ export default function DevIdentityPanel() {
         { label: "Fan Inbox", href: demoCtx.fanInboxUrl },
         { label: "Creator Inbox", href: demoCtx.creatorInboxUrl },
         { label: "Creator Posts", href: demoCtx.creatorPostsUrl },
-        { label: "Creator Stitched", href: demoCtx.creatorStitchedUrl },
+          { label: "Creator Public Answers", href: demoCtx.creatorStitchedUrl },
         { label: "Creator Profile", href: demoCtx.creatorProfileUrl },
         { label: "First Post", href: demoCtx.firstPostUrl },
       ]

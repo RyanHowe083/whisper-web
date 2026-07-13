@@ -55,7 +55,7 @@ export default function FanProfilePage() {
           ⭐ Top Supporter
         </div>
         <div className="privacy-notice" style={{ marginTop: 28 }}>
-          🔒 Fan activity and whispers are private to each creator.
+            Activity and creator-only messages remain private.
         </div>
         <Link href="/search" className="btn btn-primary btn-sm" style={{ marginTop: 20 }}>
           Find People

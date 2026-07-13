@@ -57,7 +57,7 @@ export default function WhisperListItem({
         <div style={{ display: "flex", gap: 10, marginTop: 8, fontSize: 11, color: "var(--faint)" }}>
           {whisper.creatorReaction && <span>Reacted</span>}
           {whisper.replyMessage && <span>Replied</span>}
-          {whisper.status === "STITCHED" && <span>Stitched</span>}
+          {whisper.status === "STITCHED" && <span>Public Answer</span>}
         </div>
       )}
     </button>

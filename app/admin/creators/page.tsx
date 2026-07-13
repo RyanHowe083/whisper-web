@@ -52,7 +52,7 @@ export default function AdminCreatorsPage() {
       </form>
       {error && <ErrorBanner message={error} onRetry={() => load(q)} />}
       {loading && <LoadingSpinner />}
-      {!loading && creators.length === 0 && <EmptyState icon="🎨" message="No creators found" />}
+      {!loading && creators.length === 0 && <EmptyState icon="profile" message="No creators found" />}
       {!loading && creators.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {creators.map((c) => (

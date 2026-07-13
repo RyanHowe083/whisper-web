@@ -37,7 +37,7 @@ export default function WhisperDetail({
       </div>
 
       <div className="card-private" style={{ padding: "16px 18px", marginBottom: 20 }}>
-        <div className="label-micro" style={{ marginBottom: 8 }}>Private Whisper</div>
+        <div className="label-micro" style={{ marginBottom: 8 }}>Reply</div>
         <p style={{ fontSize: 16, color: "var(--ink)", lineHeight: 1.65, margin: 0 }}>{whisper.message}</p>
       </div>
 
@@ -49,7 +49,7 @@ export default function WhisperDetail({
 
       {whisper.replyMessage && (
         <div style={{ padding: "14px 16px", background: "var(--success-soft)", border: "1px solid var(--success-border)", borderRadius: "var(--radius)", marginBottom: 12 }}>
-          <div className="label-micro" style={{ marginBottom: 6 }}>Private Reply</div>
+          <div className="label-micro" style={{ marginBottom: 6 }}>Your Reply</div>
           <p style={{ fontSize: 14, color: "var(--ink)", margin: 0, lineHeight: 1.55 }}>{whisper.replyMessage}</p>
           {whisper.repliedAt && <div style={{ marginTop: 6 }}><TimeDisplay iso={whisper.repliedAt} /></div>}
         </div>
@@ -57,7 +57,7 @@ export default function WhisperDetail({
 
       {whisper.status === "STITCHED" && (
         <div style={{ padding: "10px 14px", background: "var(--soft-lavender)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius)", marginBottom: 12, fontSize: 13, color: "var(--deep-violet)", fontWeight: 600 }}>
-          ✂ Stitched into a public answer.
+          Published as a Public Answer.
         </div>
       )}
 
@@ -67,19 +67,18 @@ export default function WhisperDetail({
 
         {canStitch && !showStitchForm && (
           <button onClick={() => setShowStitchForm(true)} className="btn btn-primary">
-            ✂ Stitch into Public Answer
+            Make Public Answer
           </button>
         )}
 
         {showStitchForm && (
           <div className="card-surface" style={{ overflow: "hidden" }}>
             <div style={{ padding: "14px 18px", borderBottom: "1px solid var(--border)" }}>
-              <div style={{ fontSize: 14, fontWeight: 750, color: "var(--ink)" }}>Stitch Public Answer</div>
+              <div style={{ fontSize: 14, fontWeight: 750, color: "var(--ink)" }}>Create Public Answer</div>
             </div>
             <div style={{ padding: "16px 18px" }}>
               <StitchForm
                 whisperId={whisper.id}
-                originalMessage={whisper.message}
                 onComplete={() => { setShowStitchForm(false); onStitchComplete(whisper.id); }}
                 onCancel={() => setShowStitchForm(false)}
               />

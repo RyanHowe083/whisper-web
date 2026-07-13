@@ -74,7 +74,7 @@ export default function AdminUsersPage() {
       </form>
       {error && <ErrorBanner message={error} onRetry={() => load(q)} />}
       {loading && <LoadingSpinner />}
-      {!loading && users.length === 0 && <EmptyState icon="👤" message="No users found" />}
+      {!loading && users.length === 0 && <EmptyState icon="profile" message="No users found" />}
       {!loading && users.length > 0 && (
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>

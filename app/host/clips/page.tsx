@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { ClipResponse } from "@/lib/types/api";
+import type { ClipResponse, ClipperAssignmentResponse } from "@/lib/types/api";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import TimeDisplay from "@/components/TimeDisplay";
 
@@ -21,6 +21,7 @@ export default function HostClipsPage() {
   const [newCreatorId, setNewCreatorId] = useState("");
   const [newVideoUrl, setNewVideoUrl] = useState("");
   const [creating, setCreating] = useState(false);
+  const [assignments, setAssignments] = useState<ClipperAssignmentResponse[]>([]);
 
   const fetchClips = useCallback(async () => {
     try {
@@ -31,18 +32,25 @@ export default function HostClipsPage() {
   }, []);
 
   useEffect(() => { fetchClips(); }, [fetchClips]);
+  useEffect(() => {
+    apiClient.get<ClipperAssignmentResponse[]>("/api/host/clips/assignments").then((data) => {
+      setAssignments(data.filter((item) => item.active));
+      setNewCreatorId((current) => current || data.find((item) => item.active)?.creatorId || "");
+    }).catch(() => setAssignments([]));
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreating(true);
     try {
       const c = await apiClient.post<ClipResponse>("/api/host/clips", {
+        sourceCreatorId: newCreatorId,
         title: newTitle.trim(),
         caption: newCaption.trim() || undefined,
         videoUrl: newVideoUrl.trim() || undefined,
       });
       setClips((p) => [c, ...p]);
-      setNewTitle(""); setNewCaption(""); setNewCreatorId(""); setNewVideoUrl("");
+      setNewTitle(""); setNewCaption(""); setNewVideoUrl("");
       setShowCreate(false);
     } catch (err) { setError(err instanceof ApiError ? err.message : "Failed."); }
     finally { setCreating(false); }
@@ -54,7 +62,7 @@ export default function HostClipsPage() {
     <div className="studio-page">
       <div style={{ marginBottom: 20 }}>
         <h1 className="page-title" style={{ marginBottom: 6 }}>My Clips</h1>
-        <p style={{ fontSize: 14, color: "var(--muted)", margin: 0 }}>Clips you've created for approved creators.</p>
+        <p style={{ fontSize: 14, color: "var(--muted)", margin: 0 }}>Clips you&apos;ve created for approved creators.</p>
       </div>
       {error && <div style={{ padding: "12px 16px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius)", color: "var(--danger)", fontSize: 14, marginBottom: 20 }}>{error}</div>}
       <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 14 }}>
@@ -62,10 +70,11 @@ export default function HostClipsPage() {
       </div>
       {showCreate && (
         <form onSubmit={handleCreate} className="card-surface" style={{ padding: 16, marginBottom: 20, display: "flex", flexDirection: "column" as const, gap: 12 }}>
+          <div><label className="field-label" htmlFor="clip-source">Source creator</label><select id="clip-source" value={newCreatorId} onChange={(e) => setNewCreatorId(e.target.value)} className="field-input" required><option value="">Select an approved creator</option>{assignments.map((item) => <option key={item.creatorId} value={item.creatorId}>{item.creatorDisplayName ?? item.creatorId}</option>)}</select></div>
           <div><label className="field-label">Clip Title</label><input type="text" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} className="field-input" required /></div>
           <div><label className="field-label">Caption</label><textarea value={newCaption} onChange={(e) => setNewCaption(e.target.value)} className="field-textarea" rows={2} /></div>
           <div><label className="field-label">Video URL (optional)</label><input type="url" value={newVideoUrl} onChange={(e) => setNewVideoUrl(e.target.value)} className="field-input" /></div>
-          <button type="submit" disabled={creating || !newTitle.trim()} className="btn btn-primary btn-sm">{creating ? "Submitting…" : "Submit for Approval"}</button>
+          <button type="submit" disabled={creating || !newTitle.trim() || !newCreatorId} className="btn btn-primary btn-sm">{creating ? "Submitting…" : "Submit for Approval"}</button>
         </form>
       )}
       {clips.length === 0 ? (

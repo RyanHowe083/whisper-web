@@ -8,6 +8,7 @@ import type { CreatorSearchResponse } from "@/lib/types/api";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import FollowButton from "@/components/FollowButton";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import Icon from "@/components/Icon";
 
 function CreatorCard({ creator }: { creator: CreatorSearchResponse }) {
   return (
@@ -96,7 +97,7 @@ function SearchContent() {
     } else {
       doSearch("");
     }
-  }, []);
+  }, [doSearch, initialQ]);
 
   const handleChange = (value: string) => {
     setQuery(value);
@@ -136,12 +137,13 @@ function SearchContent() {
           />
           <button
             type="submit"
+            aria-label="Search"
             style={{
               position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)",
               background: "none", border: "none", cursor: "pointer", fontSize: 18, padding: 4,
             }}
           >
-            🔍
+            <Icon name="search" />
           </button>
         </div>
       </form>
@@ -160,7 +162,7 @@ function SearchContent() {
 
       {!loading && !error && searched && results.length === 0 && (
         <div style={{ textAlign: "center" as const, padding: "48px 24px" }}>
-          <div style={{ fontSize: 36, marginBottom: 12 }}>🔍</div>
+          <Icon name="search" width={36} height={36} style={{ color: "var(--faint)", marginBottom: 12 }} />
           <p style={{ fontSize: 15, color: "var(--muted)", margin: 0 }}>
             {query ? "No creators found. Try a different name or topic." : "Search by name, topic, or creative focus."}
           </p>

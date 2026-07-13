@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
+import Icon from "@/components/Icon";
 
 const REPORT_REASONS = [
   "SPAM",
@@ -71,7 +72,7 @@ export default function ModerationActions({ whisperId, fanIdentityId }: Moderati
               cursor: "pointer",
             }}
           >
-            ⚑ Report
+            <Icon name="report" width={16} height={16} /> Report
           </button>
         ) : (
           <span style={{ fontSize: "var(--font-sm)", color: "var(--color-success)" }}>Reported</span>
@@ -91,7 +92,7 @@ export default function ModerationActions({ whisperId, fanIdentityId }: Moderati
               cursor: blockLoading ? "not-allowed" : "pointer",
             }}
           >
-            {blockLoading ? "Blocking…" : "⊘ Block"}
+            {blockLoading ? "Blocking…" : <><Icon name="block" width={16} height={16} /> Block</>}
           </button>
         ) : blockDone ? (
           <span style={{ fontSize: "var(--font-sm)", color: "var(--color-success)" }}>Blocked</span>

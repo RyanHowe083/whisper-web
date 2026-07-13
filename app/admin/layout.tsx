@@ -1,22 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { getAuthState } from "@/lib/identity/auth";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const [authorized, setAuthorized] = useState(false);
-  const [checked, setChecked] = useState(false);
-
-  useEffect(() => {
-    const auth = getAuthState();
-    if (auth.role === "ADMIN") {
-      setAuthorized(true);
-    }
-    setChecked(true);
-  }, []);
-
-  if (!checked) return null;
+  const authorized = useSyncExternalStore(
+    (callback) => { window.addEventListener("storage", callback); return () => window.removeEventListener("storage", callback); },
+    () => getAuthState().role === "ADMIN",
+    () => false
+  );
 
   if (!authorized) {
     return (

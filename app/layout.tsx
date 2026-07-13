@@ -1,11 +1,15 @@
-import type { Metadata } from "next";
-import AppHeader from "@/components/AppHeader";
+import type { Metadata, Viewport } from "next";
 import DevTools from "@/components/DevTools";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Whisper",
-  description: "Ask privately. Creators answer publicly. Your identity stays yours.",
+  description: "A private-first creator platform for posts, private replies, Public Answers, clips, and live moments.",
+};
+
+export const viewport: Viewport = {
+  colorScheme: "dark",
+  themeColor: "#070811",
 };
 
 export default function RootLayout({
@@ -14,15 +18,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" style={{ background: "#F7F4FF" }}>
-      <head>
-        <meta name="color-scheme" content="light" />
-      </head>
-      <body style={{ width: "100%", minHeight: "100vh", background: "#F7F4FF" }}>
-        <AppHeader />
-        <main style={{ width: "100%" }}>{children}</main>
-        <DevTools />
-      </body>
+    <html lang="en">
+      <body><DevTools />{children}</body>
     </html>
   );
 }

@@ -6,6 +6,8 @@ import { apiClient, ApiError } from "@/lib/api/client";
 import type { LiveSessionResponse } from "@/lib/types/api";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import StreamViewer from "@/components/live/StreamViewer";
+import AppHeader from "@/components/AppHeader";
+import { Check, ExternalLink, LockKeyhole, Radio } from "lucide-react";
 
 export default function FanLiveSessionPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -40,15 +42,15 @@ export default function FanLiveSessionPage() {
     }
   };
 
-  if (loading) return <div className="page-wrap"><LoadingSpinner /></div>;
+  if (loading) return <><AppHeader /><div className="page-wrap"><LoadingSpinner /></div></>;
 
   if (error || !session) {
     return (
-      <div className="page-wrap" style={{ textAlign: "center" as const, paddingTop: 80 }}>
-        <div style={{ fontSize: 40, marginBottom: 16 }}>🎙️</div>
+      <><AppHeader /><div className="page-wrap" style={{ textAlign: "center" as const, paddingTop: 80 }}>
+        <Radio style={{ width: 40, height: 40, color: "var(--purple)", marginBottom: 16 }} />
         <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--ink)", marginBottom: 8 }}>Session not found</h1>
-        <p style={{ fontSize: 14, color: "var(--muted)" }}>This live session may have ended or doesn't exist.</p>
-      </div>
+        <p style={{ fontSize: 14, color: "var(--muted)" }}>This live session may have ended or doesn&apos;t exist.</p>
+      </div></>
     );
   }
 
@@ -56,7 +58,7 @@ export default function FanLiveSessionPage() {
   const isEnded = session.status === "ENDED";
 
   return (
-    <div className="page-wrap" style={{ maxWidth: 640 }}>
+    <><AppHeader /><main className="page-wrap live-viewer-page" style={{ maxWidth: 900 }}>
       <div style={{ marginBottom: 32 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
           {isLive && (
@@ -74,7 +76,7 @@ export default function FanLiveSessionPage() {
 
       {session.externalStreamUrl && (
         <div className="card" style={{ padding: "20px 24px", marginBottom: 28 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink)", marginBottom: 8 }}>🎥 Watch the stream</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink)", marginBottom: 8, display: "flex", gap: 8, alignItems: "center" }}><ExternalLink /> Watch the stream</div>
           <a href={session.externalStreamUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm">
             Open External Stream ↗
           </a>
@@ -90,19 +92,19 @@ export default function FanLiveSessionPage() {
       {isLive && (
         <div>
           <div className="privacy-notice" style={{ marginBottom: 20 }}>
-            🔒 Your live Whisper is private. Only the creator sees it unless they choose to feature it.
+            Your live message is private. Only the creator sees it unless they feature an anonymous version.
           </div>
 
           {sent ? (
             <div style={{ padding: "20px 24px", background: "var(--success-soft)", border: "1px solid var(--success-border)", borderRadius: "var(--radius)", textAlign: "center" as const }}>
-              <div style={{ fontSize: 28, marginBottom: 8 }}>✓</div>
-              <div style={{ fontWeight: 700, color: "var(--success)", marginBottom: 6 }}>Whisper sent!</div>
+              <Check style={{ width: 28, height: 28, marginBottom: 8 }} />
+              <div style={{ fontWeight: 700, color: "var(--success)", marginBottom: 6 }}>Private message sent</div>
               <p style={{ fontSize: 13, color: "var(--slate)", margin: "0 0 16px" }}>Only the creator can see it.</p>
               <button onClick={() => setSent(false)} className="btn btn-secondary btn-sm">Send another</button>
             </div>
           ) : (
             <form onSubmit={handleSend} className="card-surface" style={{ padding: "20px 24px" }}>
-              <label className="field-label" style={{ marginBottom: 10 }}>Send a private live Whisper</label>
+              <label className="field-label" style={{ marginBottom: 10 }}>Send a creator-only live message</label>
               <textarea
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
@@ -115,7 +117,7 @@ export default function FanLiveSessionPage() {
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
                 <span style={{ fontSize: 11, color: "var(--faint)" }}>{message.length}/2000</span>
                 <button type="submit" disabled={sending || !message.trim()} className="btn btn-primary">
-                  {sending ? "Sending…" : "🔒 Send Privately"}
+                  {sending ? "Sending…" : <><LockKeyhole /> Send privately</>}
                 </button>
               </div>
               {sendError && <div style={{ marginTop: 10, fontSize: 13, color: "var(--danger)" }}>{sendError}</div>}
@@ -126,16 +128,16 @@ export default function FanLiveSessionPage() {
 
       {!isLive && (
         <div className="card" style={{ padding: "40px 28px", textAlign: "center" as const }}>
-          <div style={{ fontSize: 36, marginBottom: 14 }}>🎙️</div>
+          <Radio style={{ width: 36, height: 36, color: "var(--purple)", marginBottom: 14 }} />
           <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--ink)", marginBottom: 8 }}>
             {isEnded ? "Session has ended" : "Session hasn't started yet"}
           </h3>
           <p style={{ fontSize: 14, color: "var(--muted)", margin: 0 }}>
-            {isEnded ? "Thanks for joining! Check back for future live sessions." : "Come back when the creator goes live to send your private Whisper."}
+            {isEnded ? "Thanks for joining! Check back for future live sessions." : "Come back when the creator goes live to send a creator-only message."}
           </p>
         </div>
       )}
-    </div>
+    </main></>
   );
 }
 

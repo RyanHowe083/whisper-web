@@ -1,6 +1,16 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import StudioSidebar from "@/components/creator/StudioSidebar";
 
 export default function CreatorLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isOwnerProfile = pathname === "/creator/view" || pathname === "/creator/live";
+
+  if (isOwnerProfile) {
+    return <>{children}</>;
+  }
+
   return (
     <div className="studio-layout">
       <StudioSidebar />
@@ -10,4 +20,3 @@ export default function CreatorLayout({ children }: { children: React.ReactNode 
     </div>
   );
 }
-

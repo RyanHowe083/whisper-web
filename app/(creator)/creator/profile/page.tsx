@@ -6,6 +6,7 @@ import { apiClient, ApiError } from "@/lib/api/client";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
 import AvatarDisplay from "@/components/AvatarDisplay";
+import SafetySettings from "@/components/creator/SafetySettings";
 
 export default function CreatorProfilePage() {
   const [profile, setProfile] = useState<CreatorProfileResponse | null>(null);
@@ -277,8 +278,10 @@ export default function CreatorProfilePage() {
             </div>
           </section>
 
+          <SafetySettings />
+
           <div className="privacy-notice">
-            🎭 Stitched public answers never reveal who asked.
+            Public Answers never reveal who sent the original private message.
           </div>
         </div>
       )}

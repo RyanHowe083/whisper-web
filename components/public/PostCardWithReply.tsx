@@ -105,7 +105,7 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
             {post.mediaUrl.match(/\.(mp4|webm|mov|avi)(\?|$)/i) ? (
               <video src={post.mediaUrl} controls style={{ width: "100%", maxHeight: 320, display: "block", background: "#000" }} />
             ) : (
-              <img src={post.mediaUrl} alt={post.title} style={{ width: "100%", maxHeight: 320, objectFit: "cover", display: "block" }} />
+              <img src={post.mediaUrl} alt={post.title} className="public-profile-media" />
             )}
           </div>
         )}
@@ -134,6 +134,13 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
           ) : (
             <form onSubmit={handleSubmit} style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
               <div style={{ flex: 1 }}>
+                <fieldset style={{ border: 0, marginBottom: 10 }}>
+                  <legend className="field-label">Audience</legend>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button type="button" className="btn btn-secondary btn-sm" disabled title="A public reply API is not available">Public · Everyone can see</button>
+                    <button type="button" className="btn btn-primary btn-sm" aria-pressed="true">Just {creatorName} · Only {creatorName} sees it</button>
+                  </div>
+                </fieldset>
                 <textarea
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
@@ -143,6 +150,7 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
                   maxLength={2000}
                   style={{ resize: "none" as const, fontSize: 14 }}
                 />
+                <div style={{ marginTop: 7, color: "var(--faint)", fontSize: 12 }}>Sent anonymously by default. Public Answer permission is not yet supported by the backend contract.</div>
                 {error && <div style={{ fontSize: 12, color: "var(--danger)", marginTop: 4 }}>{error}</div>}
               </div>
               <button

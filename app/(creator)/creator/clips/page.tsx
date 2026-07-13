@@ -51,7 +51,7 @@ export default function CreatorClipsPage() {
           <div style={{ fontSize: 40, marginBottom: 14 }}>🎬</div>
           <h3 style={{ fontSize: 18, fontWeight: 700, color: "var(--ink)", marginBottom: 8 }}>No pending clips</h3>
           <p style={{ fontSize: 14, color: "var(--muted)", margin: 0 }}>
-            When approved clippers submit draft clips for your content, they'll appear here for review.
+            When approved clippers submit draft clips for your content, they&apos;ll appear here for review.
           </p>
         </div>
       ) : (

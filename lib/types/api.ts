@@ -53,6 +53,30 @@ export interface PostResponse {
   publishedAt: string | null;
 }
 
+export interface ReplyResponse {
+  id: string;
+  postId: string;
+  parentReplyId: string | null;
+  text: string;
+  visibility: "PUBLIC" | "CREATOR_ONLY";
+  sender: { userId: string; displayName: string | null; avatarUrl: string | null } | null;
+  anonymous: boolean;
+  allowPublicAnswer: boolean;
+  reactionCount: number;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+export interface PublicAnswerResponse {
+  id: string;
+  creatorId: string;
+  sourcePostId: string | null;
+  quotedText: string;
+  response: string;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
 export interface CreatorProfileResponse {
   id: string;
   displayName: string;
@@ -65,6 +89,9 @@ export interface CreatorProfileResponse {
   createdAt: string;
   followedByCurrentUser: boolean | null;
   topics: string | null;
+  postCount?: number;
+  followerCount?: number;
+  followingCount?: number;
 }
 
 export interface WhisperCreateRequest {
@@ -152,6 +179,7 @@ export interface PublicTopFanSummary {
   avatarUrl: string | null;
   rank: number;
   signalLabel: string;
+  creatorId?: string | null;
 }
 
 export interface CircleResponse {
@@ -351,7 +379,9 @@ export interface DirectMessageResponse {
   id: string;
   senderId: string;
   senderDisplayName: string | null;
-  recipientCreatorId: string;
+  recipientCreatorId: string | null;
+  recipientUserId: string | null;
+  recipientDisplayName: string | null;
   message: string;
   read: boolean;
   createdAt: string;

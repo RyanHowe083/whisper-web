@@ -20,7 +20,7 @@ export default function CreatorStitchedPage() {
       const data = await apiClient.get<StitchResponse[]>("/api/creator/stitches");
       setStitches(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load stitched answers.");
+      setError(err instanceof ApiError ? err.message : "Failed to load Public Answers.");
     } finally {
       setLoading(false);
     }
@@ -35,18 +35,18 @@ export default function CreatorStitchedPage() {
   return (
     <div className="studio-page">
       <div style={{ marginBottom: 28 }}>
-        <h1 className="page-title" style={{ marginBottom: 6 }}>Public Archive</h1>
-        <p style={{ fontSize: 15, color: "var(--muted)" }}>Answers stitched from private Whispers. Fan identity is never shown.</p>
+        <h1 className="page-title" style={{ marginBottom: 6 }}>Public Answers</h1>
+        <p style={{ fontSize: 15, color: "var(--muted)" }}>Answers created from private replies. Identity is never shown.</p>
       </div>
 
       <div className="privacy-notice" style={{ marginBottom: 28 }}>
-        🎭 Fan identity is never shown in stitched answers.
+        🎭 Identity is never shown in Public Answers.
       </div>
 
       {error && <div style={{ marginBottom: 20 }}><ErrorBanner message={error} onRetry={fetchStitches} /></div>}
 
       {stitches.length === 0 && !error && (
-        <EmptyState message="No stitched answers yet." sub="Stitch a whisper from your inbox to publish a public answer." />
+        <EmptyState message="No Public Answers yet." sub="Turn a reply from your inbox into a Public Answer." />
       )}
 
       <div style={{ display: "flex", flexDirection: "column" as const, gap: 16 }}>

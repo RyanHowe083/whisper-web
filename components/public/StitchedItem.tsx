@@ -10,9 +10,9 @@ export default function StitchedItem({ stitch, creatorId }: StitchedItemProps) {
   return (
     <article className="card" style={{ overflow: "hidden" }}>
       <div style={{ padding: "10px 22px", background: "var(--private-gradient)", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 12, color: "var(--purple)", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: ".06em" }}>From a private Whisper</span>
+        <span style={{ fontSize: 12, color: "var(--purple)", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: ".06em" }}>Public Answer</span>
         <span style={{ fontSize: 10, color: "var(--glow-violet)" }}>✦</span>
-        <span style={{ fontSize: 11, color: "var(--faint)", fontWeight: 500 }}>Fan identity not shown</span>
+        <span style={{ fontSize: 11, color: "var(--faint)", fontWeight: 500 }}>Identity hidden</span>
       </div>
 
       <div style={{ padding: "24px 28px" }}>
@@ -30,7 +30,7 @@ export default function StitchedItem({ stitch, creatorId }: StitchedItemProps) {
         </span>
         {creatorId && (
           <Link href={`/c/${encodeURIComponent(creatorId)}`} style={{ fontSize: 13, fontWeight: 600, color: "var(--purple)" }}>
-            Ask your own private question →
+            Ask your own question →
           </Link>
         )}
       </div>

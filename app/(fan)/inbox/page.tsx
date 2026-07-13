@@ -1,59 +1,62 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import type { DirectMessageResponse } from "@/lib/types/api";
-import { apiClient } from "@/lib/api/client";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { apiClient, ApiError } from "@/lib/api/client";
+import type { FanInboxItemResponse, NotificationResponse } from "@/lib/types/api";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
 import TimeDisplay from "@/components/TimeDisplay";
+import AvatarDisplay from "@/components/AvatarDisplay";
+import Icon from "@/components/Icon";
 
-export default function MessagesPage() {
-  const [dms, setDms] = useState<DirectMessageResponse[]>([]);
+type Section = "activity" | "private" | "system";
+
+export default function InboxPage() {
+  const [section, setSection] = useState<Section>("activity");
+  const [messages, setMessages] = useState<FanInboxItemResponse[]>([]);
+  const [notifications, setNotifications] = useState<NotificationResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchDms = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const data = await apiClient.get<DirectMessageResponse[]>("/api/messages/sent");
-      setDms(data);
-    } catch {
-      setDms([]);
+      const [inbox, activity] = await Promise.all([
+        apiClient.get<FanInboxItemResponse[]>("/api/fan/inbox"),
+        apiClient.get<NotificationResponse[]>("/api/fan/notifications").catch(() => []),
+      ]);
+      setMessages(inbox);
+      setNotifications(activity);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Inbox could not be loaded.");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchDms(); }, [fetchDms]);
+  useEffect(() => { load(); }, [load]);
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <div className="page-wrap"><LoadingSpinner /></div>;
+
+  const visibleNotifications = notifications.filter((item) => section === "system" ? item.type.includes("SYSTEM") : !item.type.includes("SYSTEM"));
 
   return (
-    <div style={{ maxWidth: "var(--content-wide)", margin: "0 auto", padding: "40px 24px" }}>
-      <div style={{ marginBottom: 28 }}>
-        <h1 style={{ fontSize: "clamp(26px,4vw,36px)", fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 6 }}>Messages</h1>
-        <p style={{ fontSize: 14, color: "var(--muted)" }}>Direct messages you have sent. Private replies to posts appear on each post's thread.</p>
-      </div>
-
-      {dms.length === 0 ? (
-        <EmptyState message="No messages yet." sub="Visit someone's profile and send them a direct message." icon="✉️" />
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {dms.map((dm) => (
-            <div key={dm.id} className="card" style={{ padding: "16px 20px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>Direct message</div>
-                <TimeDisplay iso={dm.createdAt} />
-              </div>
-              <p style={{ fontSize: 14, color: "var(--slate)", margin: 0, lineHeight: 1.55 }}>{dm.message}</p>
-              <div style={{ marginTop: 8, fontSize: 11, color: "var(--faint)" }}>🔒 Private — only the recipient can see this.</div>
-            </div>
-          ))}
+    <div className="page-wrap-wide">
+      <header style={{ marginBottom: 24 }}><p className="label-micro" style={{ color: "var(--purple)", marginBottom: 7 }}>Your updates</p><h1 className="page-title" style={{ marginBottom: 7 }}>Inbox</h1><p style={{ color: "var(--muted)" }}>Activity, creator-only responses, and account notices in one calm place.</p></header>
+      {error && <div style={{ marginBottom: 18 }}><ErrorBanner message={error} onRetry={load} /></div>}
+      <div className="surface" style={{ overflow: "hidden" }}>
+        <div className="tabs" role="tablist" aria-label="Inbox sections">
+          <button role="tab" aria-selected={section === "activity"} className={`tab ${section === "activity" ? "active" : ""}`} onClick={() => setSection("activity")}>Activity</button>
+          <button role="tab" aria-selected={section === "private"} className={`tab ${section === "private" ? "active" : ""}`} onClick={() => setSection("private")}>Just for You</button>
+          <button role="tab" aria-selected={section === "system"} className={`tab ${section === "system" ? "active" : ""}`} onClick={() => setSection("system")}>System</button>
         </div>
-      )}
-
-      <p style={{ marginTop: 40, fontSize: 12, color: "var(--faint)", textAlign: "center" as const }}>
-        🔒 Messages are private. Post replies live on each post's thread, not here.
-      </p>
+        <section aria-live="polite">
+          {section === "private" ? messages.length === 0 ? <EmptyState message="No creator responses yet" sub="Private responses and links to anonymous Public Answers will appear here." /> : messages.map((item) => <article key={item.whisperId} style={{ padding: 20, borderBottom: "1px solid var(--border)", display: "flex", gap: 14 }}><AvatarDisplay name={item.creatorDisplayName ?? "Creator"} avatarUrl={item.creatorAvatarUrl} size={44} borderRadius="50%" /><div style={{ flex: 1, minWidth: 0 }}><div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><strong>{item.creatorDisplayName ?? "Creator"}</strong><TimeDisplay iso={item.createdAt} /></div><p style={{ color: "var(--slate)", margin: "7px 0" }}>{item.message}</p>{item.replyMessage && <div className="privacy-lock"><Icon name="lock" width={18} /><span><strong>Private response</strong><br />{item.replyMessage}</span></div>}{item.stitchId && <Link href={`/c/${item.creatorId}/stitched`} className="btn btn-secondary btn-sm" style={{ marginTop: 10 }}>View Public Answer</Link>}</div></article>) : visibleNotifications.length === 0 ? <EmptyState message={section === "system" ? "No system notices" : "No recent activity"} sub="You are all caught up." /> : visibleNotifications.map((item) => <article key={item.id} style={{ padding: 20, borderBottom: "1px solid var(--border)", display: "flex", gap: 12, opacity: item.read ? .72 : 1 }}><span className="icon-button" aria-hidden="true"><Icon name={section === "system" ? "shield" : "bell"} /></span><div><strong>{item.title}</strong>{item.body && <p style={{ color: "var(--muted)", marginTop: 4 }}>{item.body}</p>}<TimeDisplay iso={item.createdAt} /></div></article>)}
+        </section>
+      </div>
     </div>
   );
 }

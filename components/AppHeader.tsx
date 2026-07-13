@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
 import { getAuthState, clearAuthState } from "@/lib/identity/auth";
 import NotificationBell from "@/components/NotificationBell";
+import Icon, { type IconName } from "@/components/Icon";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
 import type { AuthState } from "@/lib/identity/auth";
 
@@ -32,78 +33,56 @@ function getAuthSnap(): AuthState {
 }
 function getAuthServerSnap(): AuthState { return NULL_AUTH; }
 
-const NAV_LINK = (active: boolean) => ({
-  fontSize: 14, fontWeight: active ? 700 : 500,
-  color: active ? "var(--purple)" : "var(--slate)",
-  padding: "6px 11px", borderRadius: "var(--radius-pill)",
-  background: active ? "var(--soft-lavender)" : "transparent",
-  transition: "all var(--fast)", textDecoration: "none", whiteSpace: "nowrap" as const,
-});
+const navItems: { label: string; href: string; icon: IconName; match: (path: string) => boolean }[] = [
+  { label: "Home", href: "/", icon: "home", match: (path) => path === "/" },
+  { label: "Explore", href: "/?view=explore", icon: "explore", match: (path) => path.startsWith("/search") },
+  { label: "Clips", href: "/?view=clips", icon: "clips", match: (path) => path.startsWith("/clips") },
+  { label: "Inbox", href: "/?view=inbox", icon: "inbox", match: (path) => path === "/inbox" },
+  { label: "Profile", href: "/?view=profile", icon: "profile", match: (path) => path.startsWith("/creator/view") || path.startsWith("/creator/profile") },
+];
 
 export default function AppHeader() {
   const pathname = usePathname();
   const identity = useSyncExternalStore(subscribe, getSnap, getServerSnap);
   const auth = useSyncExternalStore(subscribe, getAuthSnap, getAuthServerSnap);
 
-  const homeHref = identity.userId ? "/home" : "/";
   const isAuthenticated = !!(auth.token || identity.userId);
-  const profileHref = isAuthenticated ? "/creator/view" : "/login";
+  const resolvedItems = navItems.map((item) => item.label === "Profile" && !isAuthenticated ? { ...item, href: "/login" } : item);
 
   return (
-    <header style={{
-      position: "sticky", top: 0, zIndex: 100, width: "100%", height: "var(--nav-height)",
-      background: "rgba(251,250,255,0.96)", backdropFilter: "blur(16px)",
-      WebkitBackdropFilter: "blur(16px)", borderBottom: "1px solid var(--border)",
-    }}>
-      <div style={{ maxWidth: "100%", margin: "0 auto", padding: "0 24px", height: "100%", display: "flex", alignItems: "center", gap: 8 }}>
-        <Link href={homeHref} style={{ fontSize: 18, fontWeight: 900, color: "var(--purple)", letterSpacing: "-.05em", textDecoration: "none", flexShrink: 0 }}>
-          whisper
+    <>
+      <header className="app-header">
+      <div className="app-header-inner">
+        <Link href="/" className="brand" aria-label="Afterglow home">
+          <span className="brand-mark" aria-hidden="true" />
+          afterglow
         </Link>
-
-        <>
-          <nav style={{ display: "flex", alignItems: "center", gap: 2, flex: 1 }}>
-            <Link href={homeHref} style={NAV_LINK(pathname === "/" || pathname === "/home")}>Home</Link>
-            <Link href="/inbox" style={NAV_LINK(pathname === "/inbox")}>Messages</Link>
-            <Link href="/search" style={NAV_LINK(pathname.startsWith("/search"))}>Find People</Link>
-            {isAuthenticated && (
-              <Link href="/following" style={NAV_LINK(pathname === "/following")}>Following</Link>
-            )}
-            <Link href={profileHref} style={NAV_LINK(pathname.startsWith("/creator"))}>Profile</Link>
+          <nav className="desktop-nav" aria-label="Primary navigation">
+            {resolvedItems.map((item) => <Link key={item.label} href={item.href} className={`nav-link ${item.match(pathname) ? "active" : ""}`} aria-current={item.match(pathname) ? "page" : undefined}><Icon name={item.icon} width={17} height={17} />{item.label}</Link>)}
           </nav>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+          <div className="header-actions">
+            <Link href="/search" className="search-pill" aria-label="Search"><Icon name="search" width={17} height={17} /><span>Search</span></Link>
             {!isAuthenticated ? (
               <>
-                <Link href="/register" style={{
-                  display: "inline-flex", alignItems: "center", gap: 6,
-                  fontSize: 13, fontWeight: 600, color: "var(--slate)",
-                  padding: "6px 14px", borderRadius: "var(--radius-pill)",
-                  border: "1.5px solid var(--border)", background: "var(--surface)",
-                  textDecoration: "none", transition: "all var(--fast)", flexShrink: 0,
-                  boxShadow: "var(--shadow-sm)",
-                }}>
-                  Join Whisper
-                </Link>
-                <Link href="/login" style={{ fontSize: 13, fontWeight: 600, color: "var(--slate)", padding: "6px 12px", borderRadius: "var(--radius-pill)", textDecoration: "none" }}>Sign In</Link>
-                <Link href="/register" className="btn btn-primary btn-sm" style={{ fontSize: 13 }}>Join</Link>
+                <Link href="/login" className="btn btn-ghost btn-sm">Sign in</Link>
+                <Link href="/register" className="btn btn-primary btn-sm">Join</Link>
               </>
             ) : (
               <>
                 <NotificationBell />
                 <button onClick={() => { clearAuthState(); window.dispatchEvent(new Event("storage")); window.location.href = "/"; }}
-                  style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", background: "none", border: "none", cursor: "pointer", padding: "6px 10px", borderRadius: "var(--radius-pill)" }}>
+                  className="btn btn-ghost btn-sm sign-out">
                   Sign Out
                 </button>
               </>
             )}
           </div>
-        </>
-
-        {process.env.NODE_ENV === "development" && (
-          <Link href="/api-health" style={{ fontSize: 11, color: "var(--faint)", textDecoration: "none", padding: "3px 9px", border: "1px dashed var(--border-strong)", borderRadius: "var(--radius-pill)", flexShrink: 0, opacity: 0.5, marginLeft: 4 }}>
-            api
-          </Link>
-        )}
       </div>
-    </header>
+      </header>
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        {resolvedItems.map((item) => <Link key={item.label} href={item.href} className={`nav-link ${item.match(pathname) ? "active" : ""}`} aria-current={item.match(pathname) ? "page" : undefined}><Icon name={item.icon} width={20} height={20} />{item.label}</Link>)}
+      </nav>
+      {isAuthenticated && <Link href="/?compose=1" className="mobile-create" aria-label="Create a post"><Icon name="plus" width={24} height={24} /></Link>}
+    </>
   );
 }

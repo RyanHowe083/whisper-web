@@ -32,10 +32,10 @@ export default function CreatorStitchedPage() {
           const all = await apiClient.get<StitchResponse[]>("/api/stitches");
           setStitches(all.filter((s) => s.creatorId === creatorId));
         } catch (fallbackErr) {
-          setError(fallbackErr instanceof ApiError ? fallbackErr.message : "Failed to load stitched answers.");
+          setError(fallbackErr instanceof ApiError ? fallbackErr.message : "Failed to load Public Answers.");
         }
       } else {
-        setError(err instanceof ApiError ? err.message : "Failed to load stitched answers.");
+          setError(err instanceof ApiError ? err.message : "Failed to load Public Answers.");
       }
     } finally {
       setLoading(false);
@@ -61,7 +61,7 @@ export default function CreatorStitchedPage() {
         Public Answers
       </h1>
       <p style={{ fontSize: 15, color: "var(--faint)", marginBottom: 36 }}>
-        Curated answers from private Whispers. Fan identity is never shown.
+          Curated answers from creator-only messages. Sender identity is never shown.
       </p>
 
       {error && (
@@ -71,7 +71,7 @@ export default function CreatorStitchedPage() {
       )}
 
       {stitches.length === 0 && !error && (
-        <EmptyState message="No public answers yet." sub="The creator hasn't stitched any whispers yet." />
+          <EmptyState message="No Public Answers yet." sub="This creator has not published an anonymous answer yet." />
       )}
 
       <div style={{ display: "flex", flexDirection: "column" as const, gap: 16 }}>
@@ -86,7 +86,7 @@ export default function CreatorStitchedPage() {
             Have a question of your own?
           </p>
           <Link href={`/c/${encodeURIComponent(creatorId)}`} className="btn btn-primary">
-            🔒 Send a Private Whisper
+              Send a creator-only message
           </Link>
         </div>
       )}

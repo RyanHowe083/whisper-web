@@ -45,7 +45,7 @@ export default function AdminModerationPage() {
   return (
     <div>
       <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 24 }}>Moderation Queue</h1>
-      {flags.length === 0 && <EmptyState icon="✅" message="Queue is clear" sub="No pending reports." />}
+      {flags.length === 0 && <EmptyState icon="check" message="Queue is clear" sub="No pending reports." />}
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {flags.map((flag) => (
           <div key={flag.id} style={{

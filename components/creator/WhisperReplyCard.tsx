@@ -6,7 +6,7 @@ import type { WhisperResponse } from "@/lib/types/api";
 import TimeDisplay from "@/components/TimeDisplay";
 import AvatarDisplay from "@/components/AvatarDisplay";
 
-const REACTION_EMOJI: Record<string, string> = { LIKE: "👍", LOVE: "❤️", THANKS: "🙏", LAUGH: "😂", WOW: "😮" };
+const REACTION_LABELS: Record<string, string> = { LIKE: "Like", LOVE: "Love", THANKS: "Thanks", LAUGH: "Funny", WOW: "Surprised" };
 const REACTIONS = ["LIKE", "LOVE", "THANKS", "LAUGH", "WOW"] as const;
 
 function StatusPill({ status }: { status: string }) {
@@ -21,7 +21,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 export function StitchModal({ whisper, onComplete, onClose }: { whisper: WhisperResponse; onComplete: () => void; onClose: () => void }) {
-  const [publicPrompt, setPublicPrompt] = useState(whisper.message);
+  const [publicPrompt, setPublicPrompt] = useState("");
   const [publicResponse, setPublicResponse] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,11 +51,11 @@ export function StitchModal({ whisper, onComplete, onClose }: { whisper: Whisper
           <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20, color: "var(--muted)", lineHeight: 1 }}>×</button>
         </div>
         <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16, lineHeight: 1.5 }}>
-          Rephrase this reply as a public question and post your answer. The replier's identity is never revealed.
+          Rephrase this private message as a public question and post your answer. The sender&apos;s identity is never revealed.
         </p>
         <div style={{ marginBottom: 14 }}>
           <label className="field-label">Public question</label>
-          <textarea value={publicPrompt} onChange={(e) => setPublicPrompt(e.target.value)} rows={3} className="field-textarea" />
+          <textarea value={publicPrompt} onChange={(e) => setPublicPrompt(e.target.value)} rows={3} className="field-textarea" placeholder="Write a public-safe summary without names or identifying details." />
         </div>
         <div style={{ marginBottom: 14 }}>
           <label className="field-label">Your public answer</label>
@@ -157,7 +157,7 @@ export default function WhisperReplyCard({ whisper: initial, onUpdated }: { whis
 
         {whisper.status === "STITCHED" && (
           <div style={{ marginBottom: 14, padding: "8px 12px", background: "var(--soft-lavender)", borderRadius: "var(--radius-sm)", fontSize: 12, color: "var(--deep-violet)", fontWeight: 600 }}>
-            ✂ Featured as a public answer.
+            Featured as a Public Answer.
           </div>
         )}
 
@@ -177,7 +177,7 @@ export default function WhisperReplyCard({ whisper: initial, onUpdated }: { whis
                   }}
                   title={r}
                 >
-                  {REACTION_EMOJI[r]}
+                  {REACTION_LABELS[r]}
                 </button>
               ))}
             </div>
@@ -185,10 +185,10 @@ export default function WhisperReplyCard({ whisper: initial, onUpdated }: { whis
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" as const, alignItems: "center" }}>
             {canReply && !showReply && (
-              <button onClick={() => setShowReply(true)} className="btn btn-secondary btn-sm">↩ Reply</button>
+              <button onClick={() => setShowReply(true)} className="btn btn-secondary btn-sm">Reply privately</button>
             )}
             {canStitch && (
-              <button onClick={() => setShowStitch(true)} className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>✂ Feature publicly</button>
+              <button onClick={() => setShowStitch(true)} className="btn btn-ghost btn-sm" style={{ fontSize: 12 }}>Create Public Answer</button>
             )}
           </div>
 
@@ -216,4 +216,7 @@ export default function WhisperReplyCard({ whisper: initial, onUpdated }: { whis
     </>
   );
 }
+
+
+
 

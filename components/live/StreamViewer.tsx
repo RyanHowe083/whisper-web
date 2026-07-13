@@ -2,14 +2,20 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Client } from "@stomp/stompjs";
+import { getLiveConnectHeaders } from "@/lib/live-connect-headers";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
+function getWsUrl(): string {
+  if (typeof window === "undefined") return "ws://localhost:3000/ws-native";
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${window.location.host}/ws-native`;
+}
+
 const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
 
-function makeStompClient(sessionId: string): Client {
-  const wsUrl = BASE_URL.replace(/^http/, "ws") + "/ws-native";
+function makeStompClient(): Client {
   return new Client({
-    brokerURL: wsUrl,
+    brokerURL: getWsUrl(),
+    connectHeaders: getLiveConnectHeaders(),
     reconnectDelay: 3000,
     heartbeatIncoming: 10000,
     heartbeatOutgoing: 10000,
@@ -74,7 +80,7 @@ export default function StreamViewer({ sessionId }: Props) {
       }
     };
 
-    const stomp = makeStompClient(sessionId);
+    const stomp = makeStompClient();
 
     stomp.onConnect = () => {
       setConnected(true);
@@ -104,7 +110,7 @@ export default function StreamViewer({ sessionId }: Props) {
         if (msg.type === "ICE_CANDIDATE" && msg.toId === viewerId) {
           try {
             await pc.addIceCandidate(new RTCIceCandidate(JSON.parse(msg.payload)));
-          } catch { /* stale */ }
+          } catch {}
         }
       });
 
@@ -148,7 +154,7 @@ export default function StreamViewer({ sessionId }: Props) {
           ref={videoRef}
           autoPlay
           playsInline
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: hasStream ? "block" : "none" }}
+          style={{ width: "100%", height: "100%", objectFit: "contain", display: hasStream ? "block" : "none" }}
         />
         {!hasStream && (
           <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column" as const, alignItems: "center", justifyContent: "center", gap: 12, padding: 20 }}>
@@ -156,7 +162,7 @@ export default function StreamViewer({ sessionId }: Props) {
             <div style={{ fontSize: 14, color: "#ccc", fontWeight: 600, textAlign: "center" as const }}>{status}</div>
             {!connected && (
               <div style={{ fontSize: 11, color: "#888", textAlign: "center" as const, maxWidth: 260 }}>
-                Make sure the backend server is running at {BASE_URL}
+                Make sure the backend server is running
               </div>
             )}
           </div>

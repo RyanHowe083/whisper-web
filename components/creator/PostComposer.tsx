@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { PostCreateRequest, PostResponse, UploadMediaResponse } from "@/lib/types/api";
 
@@ -18,6 +18,26 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<"image" | "video" | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [createdWithoutMedia, setCreatedWithoutMedia] = useState<PostResponse | null>(null);
+
+  useEffect(() => {
+    const draft = localStorage.getItem("afterglow_post_draft");
+    if (!draft) return;
+    try {
+      const parsed = JSON.parse(draft) as { title?: string; content?: string };
+      setTitle(parsed.title ?? "");
+      setContent(parsed.content ?? "");
+    } catch {
+      localStorage.removeItem("afterglow_post_draft");
+    }
+  }, []);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => localStorage.setItem("afterglow_post_draft", JSON.stringify({ title, content })), 300);
+    return () => window.clearTimeout(timeout);
+  }, [content, title]);
+
+  useEffect(() => () => { if (mediaPreview) URL.revokeObjectURL(mediaPreview); }, [mediaPreview]);
 
   const canSubmit = title.trim().length > 0 && content.trim().length > 0 && !submitting && !uploading;
 
@@ -30,6 +50,11 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
       setError("Only image or video files are accepted.");
       return;
     }
+    if (file.size > 50 * 1024 * 1024) {
+      setError("Media must be 50 MB or smaller.");
+      return;
+    }
+    if (mediaPreview) URL.revokeObjectURL(mediaPreview);
     setMediaFile(file);
     setMediaType(isVideo ? "video" : "image");
     setMediaPreview(URL.createObjectURL(file));
@@ -37,6 +62,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
   };
 
   const removeMedia = () => {
+    if (mediaPreview) URL.revokeObjectURL(mediaPreview);
     setMediaFile(null);
     setMediaPreview(null);
     setMediaType(null);
@@ -61,8 +87,15 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
             "file"
           );
           created.mediaUrl = uploaded.publicUrl;
-        } catch {
-          // media upload failed — post still created
+        } catch (uploadError) {
+          setCreatedWithoutMedia(created);
+          setError(uploadError instanceof ApiError ? `Post published, but media upload failed: ${uploadError.message}` : "Post published, but media upload failed. You can retry by editing the post.");
+          setTitle("");
+          setContent("");
+          removeMedia();
+          localStorage.removeItem("afterglow_post_draft");
+          onCreated(created);
+          return;
         } finally {
           setUploading(false);
         }
@@ -70,6 +103,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
 
       setTitle("");
       setContent("");
+      localStorage.removeItem("afterglow_post_draft");
       removeMedia();
       onCreated(created);
     } catch (err) {
@@ -94,14 +128,15 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
         <button onClick={handleCancel} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: "var(--muted)", lineHeight: 1, padding: "0 4px" }}>×</button>
       </div>
       <div style={{ padding: "18px 20px" }}>
-        {error && <div style={{ marginBottom: 14, padding: "10px 14px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--danger)" }}>{error}</div>}
+        {error && <div role="alert" style={{ marginBottom: 14, padding: "10px 14px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--danger)" }}>{error}{createdWithoutMedia && <div style={{ marginTop: 5, color: "var(--muted)" }}>Published post ID: {createdWithoutMedia.id}</div>}</div>}
         <div style={{ marginBottom: 14 }}>
           <label className="field-label">Title</label>
-          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's this post about?" className="field-input" />
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's this post about?" className="field-input" maxLength={200} />
         </div>
         <div style={{ marginBottom: 14 }}>
           <label className="field-label">Content</label>
-          <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={5} placeholder="Write something your audience can whisper about…" className="field-textarea" />
+          <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={5} placeholder="Write something your audience can respond to…" className="field-textarea" maxLength={5000} />
+          <div style={{ marginTop: 5, textAlign: "right", color: "var(--faint)", fontSize: 12 }}>{content.length}/5000</div>
         </div>
         <div style={{ marginBottom: 18 }}>
           <div className="field-label" style={{ marginBottom: 8 }}>Media (optional)</div>

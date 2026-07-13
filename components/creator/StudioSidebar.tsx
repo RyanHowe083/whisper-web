@@ -7,17 +7,16 @@ import { apiClient } from "@/lib/api/client";
 import type { CreatorProfileResponse } from "@/lib/types/api";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import { isCreator } from "@/lib/identity/auth";
+import Icon, { type IconName } from "@/components/Icon";
 
-const NAV_ITEMS = [
-  { href: "/creator/view", icon: "👤", label: "My Profile" },
-  { href: "/creator/inbox", icon: "📬", label: "Inbox" },
-  { href: "/creator/posts", icon: "📝", label: "Posts" },
-  { href: "/creator/stitched", icon: "✂️", label: "Stitched" },
-  { href: "/creator/fans", icon: "⭐", label: "Top Fans" },
-  { href: "/creator/circles", icon: "⭕", label: "Circles" },
-  { href: "/creator/live", icon: "🎙️", label: "Live" },
-  { href: "/creator/clips", icon: "🎬", label: "Clips" },
-  { href: "/creator/profile", icon: "⚙️", label: "Settings" },
+const NAV_ITEMS: { href: string; icon: IconName; label: string }[] = [
+  { href: "/creator/view", icon: "profile", label: "My Profile" },
+  { href: "/creator/inbox", icon: "inbox", label: "Just for You" },
+  { href: "/creator/posts", icon: "home", label: "Posts" },
+  { href: "/creator/stitched", icon: "shield", label: "Public Answers" },
+  { href: "/creator/live", icon: "live", label: "Live" },
+  { href: "/creator/clips", icon: "clips", label: "Clips" },
+  { href: "/creator/profile", icon: "settings", label: "Settings" },
 ];
 
 export default function StudioSidebar() {
@@ -73,7 +72,7 @@ export default function StudioSidebar() {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           return (
             <Link key={item.href} href={item.href} className={`sidebar-link${active ? " active" : ""}`}>
-              <span className="sidebar-icon">{item.icon}</span>
+              <span className="sidebar-icon"><Icon name={item.icon} width={17} height={17} /></span>
               {item.label}
             </Link>
           );
@@ -85,12 +84,12 @@ export default function StudioSidebar() {
       <div style={{ padding: "12px 8px 16px" }}>
         {profile && (
           <Link href={`/c/${encodeURIComponent(profile.id)}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "var(--muted)", textDecoration: "none", borderRadius: "var(--radius-sm)", transition: "all var(--fast)" }}>
-            <span style={{ fontSize: 13 }}>↗</span>
+            <Icon name="arrow" width={15} height={15} style={{ transform: "rotate(180deg)" }} />
             View public page
           </Link>
         )}
         <div style={{ margin: "8px 16px 0", padding: "10px 12px", background: "var(--private-gradient)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", fontSize: 11, color: "var(--slate)", lineHeight: 1.5 }}>
-          🎭 Stitches never reveal fan identity
+          Public Answers never reveal sender identity
         </div>
       </div>
     </aside>

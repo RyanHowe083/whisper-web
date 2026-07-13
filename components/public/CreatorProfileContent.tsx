@@ -2,11 +2,10 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import type { CreatorProfileResponse, PostResponse, StitchResponse, LiveSessionResponse } from "@/lib/types/api";
+import type { CreatorProfileResponse, PostResponse, StitchResponse, LiveSessionResponse, ClipResponse } from "@/lib/types/api";
 import { apiClient, ApiError } from "@/lib/api/client";
 import CreatorHeader from "@/components/public/CreatorHeader";
 import PostCardWithReply from "@/components/public/PostCardWithReply";
-import PublicTopFansSection from "@/components/public/PublicTopFansSection";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
@@ -35,10 +34,14 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [stitches, setStitches] = useState<StitchResponse[]>([]);
   const [liveSession, setLiveSession] = useState<LiveSessionResponse | null>(null);
+  const [clips, setClips] = useState<ClipResponse[]>([]);
+  const [tab, setTab] = useState<"feed" | "media" | "clips">("feed");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [following, setFollowing] = useState<boolean | null>(null);
   const [followLoading, setFollowLoading] = useState(false);
+  const [isOwner, setIsOwner] = useState<boolean | null>(null);
+  const [actionError, setActionError] = useState("");
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -50,6 +53,8 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
       ]);
       setCreator(creatorData);
       setPosts(postsData);
+      apiClient.get<CreatorProfileResponse>("/api/creator/profile").then((ownProfile) => setIsOwner(ownProfile.id === creatorId)).catch(() => setIsOwner(false));
+      apiClient.get<ClipResponse[]>(`/api/creators/${encodeURIComponent(creatorId)}/clips`).then(setClips).catch(() => setClips([]));
       try {
         const live = await apiClient.get<LiveSessionResponse[]>("/api/live/active");
         setLiveSession(live.find((s) => s.creatorId === creatorId) ?? null);
@@ -84,6 +89,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
   const handleFollow = async () => {
     if (followLoading) return;
     setFollowLoading(true);
+    setActionError("");
     try {
       if (following) {
         await apiClient.delete(`/api/fan/creators/${encodeURIComponent(creatorId)}/follow`);
@@ -92,30 +98,26 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
         await apiClient.post(`/api/fan/creators/${encodeURIComponent(creatorId)}/follow`);
         setFollowing(true);
       }
-    } catch { } finally { setFollowLoading(false); }
+      const authoritative = await apiClient.get<CreatorProfileResponse>(`/api/creators/${encodeURIComponent(creatorId)}`);
+      setCreator(authoritative);
+      setFollowing(Boolean(authoritative.followedByCurrentUser));
+    } catch (caught) {
+      setActionError(caught instanceof ApiError ? caught.message : "The follow request could not be completed.");
+    } finally { setFollowLoading(false); }
   };
 
   if (loading) return <LoadingSpinner />;
+
+  if (!creator) return <main className="page-wrap public-profile-error"><ErrorBanner message={error || "Creator not found."} onRetry={fetchData} /></main>;
 
   const feed = mergeAndSort(posts, stitches);
   const firstPostId = posts[0]?.id;
 
   return (
-    <div className="page-wrap-wide">
+    <main className="page-wrap-wide public-profile-page">
       {error && <div style={{ marginBottom: 20 }}><ErrorBanner message={error} onRetry={fetchData} /></div>}
-      {creator && <CreatorHeader creator={creator} creatorId={creatorId} firstPostId={firstPostId} />}
-
-      {creator && showFollow && following !== null && (
-        <div style={{ marginBottom: 20, display: "flex", gap: 10 }}>
-          <button
-            onClick={handleFollow}
-            disabled={followLoading}
-            className={`btn btn-sm ${following ? "btn-secondary" : "btn-primary"}`}
-          >
-            {followLoading ? "…" : following ? "✓ Following" : "Follow"}
-          </button>
-        </div>
-      )}
+      <CreatorHeader creator={creator} creatorId={creatorId} firstPostId={firstPostId} isOwner={isOwner} following={showFollow ? following : null} followLoading={followLoading} onFollow={handleFollow} />
+      {actionError && <div className="profile-action-error" role="alert">{actionError}</div>}
 
       {liveSession && (
         <Link href={`/live/${encodeURIComponent(liveSession.id)}`} style={{ textDecoration: "none", display: "block", marginBottom: 24 }}>
@@ -126,17 +128,23 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
               <div style={{ fontSize: 15, fontWeight: 700, color: "#fff" }}>{liveSession.title}</div>
               {liveSession.description && <div style={{ fontSize: 12, color: "rgba(255,255,255,.75)" }}>{liveSession.description}</div>}
             </div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: "rgba(255,255,255,.9)", flexShrink: 0 }}>Watch &amp; Whisper →</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "rgba(255,255,255,.9)", flexShrink: 0 }}>Watch &amp; Reply →</div>
           </div>
         </Link>
       )}
 
-      {creator && <PublicTopFansSection creatorId={creatorId} />}
+      <div className="tabs" role="tablist" aria-label="Profile content" style={{ marginBottom: 18 }}>
+        <button className={`tab ${tab === "feed" ? "active" : ""}`} role="tab" aria-selected={tab === "feed"} onClick={() => setTab("feed")}>Posts &amp; Public Answers</button>
+        <button className={`tab ${tab === "media" ? "active" : ""}`} role="tab" aria-selected={tab === "media"} onClick={() => setTab("media")}>Media</button>
+        <button className={`tab ${tab === "clips" ? "active" : ""}`} role="tab" aria-selected={tab === "clips"} onClick={() => setTab("clips")}>Clips</button>
+      </div>
 
-      {feed.length === 0 && <EmptyState message="No posts yet." sub="Check back soon." />}
+      {tab === "feed" && feed.length === 0 && <EmptyState message="No posts yet." sub="Check back soon." />}
+      {tab === "media" && posts.filter((post) => post.mediaUrl).length === 0 && <EmptyState message="No media yet." sub="Published images and videos will appear here." />}
+      {tab === "clips" && clips.length === 0 && <EmptyState message="No clips yet." sub="Approved clips will appear here." />}
 
-      <div style={{ display: "flex", flexDirection: "column" as const, gap: 14 }}>
-        {feed.map((entry, i) => {
+      {tab === "feed" && <div style={{ display: "flex", flexDirection: "column" as const, gap: 14 }}>
+        {feed.map((entry) => {
           if (entry.kind === "stitch") {
             const s = entry.stitch;
             return (
@@ -144,7 +152,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
                 <div style={{ padding: "10px 24px", background: "var(--private-gradient)", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 11, color: "var(--purple)", fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: ".06em" }}>Public Answer</span>
                   <span style={{ fontSize: 10, color: "var(--glow-violet)" }}>✦</span>
-                  <span style={{ fontSize: 11, color: "var(--faint)" }}>Fan identity not shown</span>
+                  <span style={{ fontSize: 11, color: "var(--faint)" }}>Identity hidden</span>
                   <span style={{ marginLeft: "auto", fontSize: 11, color: "var(--faint)" }}>
                     {s.publishedAt && <TimeDisplay iso={s.publishedAt} />}
                   </span>
@@ -171,8 +179,10 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
             />
           );
         })}
-      </div>
-    </div>
+      </div>}
+      {tab === "media" && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 14, alignItems: "start" }}>{posts.filter((post) => post.mediaUrl).map((post) => <article key={post.id} className="card" style={{ overflow: "hidden" }}>{post.mediaUrl?.match(/\.(mp4|webm|mov)(\?|$)/i) ? <video src={post.mediaUrl} controls aria-label={post.title} className="public-profile-media" /> : <img src={post.mediaUrl ?? ""} alt={post.title} className="public-profile-media" />}<div style={{ padding: 14, fontWeight: 700 }}>{post.title}</div></article>)}</div>}
+      {tab === "clips" && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>{clips.map((clip) => <Link key={clip.id} href={`/clips/${clip.id}`} className="card" style={{ overflow: "hidden", color: "var(--ink)" }}>{clip.thumbnailUrl ? <img src={clip.thumbnailUrl} alt="" style={{ width: "100%", aspectRatio: "9/14", objectFit: "cover" }} /> : <div style={{ aspectRatio: "9/14", background: "var(--studio-gradient)" }} />}<div style={{ padding: 14, fontWeight: 700 }}>{clip.title}</div></Link>)}</div>}
+    </main>
   );
 }
 

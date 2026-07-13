@@ -61,13 +61,13 @@ export default function FanInboxItem({ item }: { item: FanInboxItemResponse }) {
           <div style={{ marginTop: 18, display: "flex", flexDirection: "column" as const, gap: 10, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
             {item.creatorReaction && (
               <div style={{ padding: "10px 14px", background: "var(--warning-soft)", border: "1px solid var(--warning-border)", borderRadius: "var(--radius)", fontSize: 14, color: "var(--warning)", display: "flex", alignItems: "center", gap: 8 }}>
-                <span>Creator reacted:</span>
+                <span>Reacted:</span>
                 <span style={{ fontSize: 18 }}>{item.creatorReaction}</span>
               </div>
             )}
             {item.replyMessage && (
               <div style={{ padding: "14px 16px", background: "var(--success-soft)", border: "1px solid var(--success-border)", borderRadius: "var(--radius)" }}>
-                <div className="label-micro" style={{ marginBottom: 8, color: "var(--success)" }}>Private Reply</div>
+                <div className="label-micro" style={{ marginBottom: 8, color: "var(--success)" }}>Reply</div>
                 <p style={{ fontSize: 14, color: "var(--ink)", margin: 0, lineHeight: 1.6 }}>
                   {item.replyMessage}
                 </p>
@@ -76,7 +76,7 @@ export default function FanInboxItem({ item }: { item: FanInboxItemResponse }) {
             )}
             {item.stitchId && (
               <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", background: "var(--soft-lavender)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius)" }}>
-                <span style={{ fontSize: 14, color: "var(--deep-violet)" }}>✂ Stitched into a public answer</span>
+                <span style={{ fontSize: 14, color: "var(--deep-violet)" }}>✦ Turned into a Public Answer</span>
                 <Link
                   href={`/c/${encodeURIComponent(item.creatorId)}/stitched`}
                   onClick={(e) => e.stopPropagation()}
@@ -88,7 +88,7 @@ export default function FanInboxItem({ item }: { item: FanInboxItemResponse }) {
             )}
             {!hasResponse && (
               <p style={{ fontSize: 13, color: "var(--faint)", margin: 0, fontStyle: "italic" }}>
-                Waiting for creator response…
+                Waiting for response…
               </p>
             )}
           </div>

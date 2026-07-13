@@ -35,7 +35,7 @@ export default function PostListItem({ post, creatorId }: PostListItemProps) {
             {new Date(post.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
           </span>
           <span className="btn btn-primary btn-sm">
-            🔒 Whisper about this →
+            🔒 Reply to this →
           </span>
         </div>
       </div>

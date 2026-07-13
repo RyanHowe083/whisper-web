@@ -5,12 +5,12 @@ import { apiClient, ApiError } from "@/lib/api/client";
 import type { WhisperResponse } from "@/lib/types/api";
 
 const REACTIONS = ["LIKE", "LOVE", "THANKS", "LAUGH", "WOW"] as const;
-const REACTION_EMOJI: Record<string, string> = {
-  LIKE: "👍",
-  LOVE: "❤️",
-  THANKS: "🙏",
-  LAUGH: "😂",
-  WOW: "😮",
+const REACTION_LABELS: Record<string, string> = {
+  LIKE: "Like",
+  LOVE: "Love",
+  THANKS: "Thanks",
+  LAUGH: "Funny",
+  WOW: "Surprised",
 };
 
 interface ReactionPickerProps {
@@ -64,7 +64,7 @@ export default function ReactionPicker({ whisper, onUpdated }: ReactionPickerPro
               transition: "all var(--fast)",
             }}
           >
-            {REACTION_EMOJI[r]} {r}
+            {REACTION_LABELS[r]}
           </button>
         ))}
       </div>

@@ -1,67 +1,66 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import type { DirectMessageResponse } from "@/lib/types/api";
-import { apiClient } from "@/lib/api/client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { apiClient, ApiError } from "@/lib/api/client";
+import type { WhisperResponse } from "@/lib/types/api";
+import WhisperListItem from "@/components/creator/WhisperListItem";
+import WhisperDetail from "@/components/creator/WhisperDetail";
 import LoadingSpinner from "@/components/LoadingSpinner";
+import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
-import TimeDisplay from "@/components/TimeDisplay";
+import Icon from "@/components/Icon";
+
+type Filter = "unread" | "all" | "answered";
 
 export default function CreatorInboxPage() {
-  const [dms, setDms] = useState<DirectMessageResponse[]>([]);
+  const [items, setItems] = useState<WhisperResponse[]>([]);
+  const [selected, setSelected] = useState<WhisperResponse | null>(null);
+  const [filter, setFilter] = useState<Filter>("unread");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchDms = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const data = await apiClient.get<DirectMessageResponse[]>("/api/messages/inbox");
-      setDms(data);
-    } catch {
-      setDms([]);
+      const data = await apiClient.get<WhisperResponse[]>("/api/creator/whispers");
+      setItems(data);
+      setSelected((current) => data.find((item) => item.id === current?.id) ?? data[0] ?? null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Just for You could not be loaded.");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchDms(); }, [fetchDms]);
+  useEffect(() => { load(); }, [load]);
 
-  if (loading) return <LoadingSpinner />;
+  const filtered = useMemo(() => items.filter((item) => filter === "all" || filter === "unread" && item.status === "CREATED" || filter === "answered" && (item.status === "REPLIED" || item.status === "STITCHED")), [filter, items]);
 
-  const unread = dms.filter((d) => !d.read).length;
+  if (loading) return <div className="studio-page"><LoadingSpinner /></div>;
 
   return (
     <div className="studio-page">
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 28, flexWrap: "wrap" as const }}>
-        <h1 style={{ fontSize: "clamp(22px,3vw,30px)", fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", margin: 0 }}>Messages</h1>
-        {unread > 0 && <span className="chip chip-new">{unread} new</span>}
-      </div>
-      <p style={{ fontSize: 14, color: "var(--muted)", marginBottom: 24 }}>
-        Direct messages from your audience. Post replies appear inline on each post — go to <strong>Posts</strong> to read and respond.
-      </p>
-
-      {dms.length === 0 ? (
-        <EmptyState message="No messages yet." sub="When someone sends you a direct message it will appear here." icon="✉️" />
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {dms.map((dm) => (
-            <div key={dm.id} className="card" style={{ padding: "18px 22px", borderLeft: !dm.read ? "3px solid var(--purple)" : "3px solid transparent" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div style={{ width: 32, height: 32, borderRadius: "var(--radius-sm)", background: "var(--cta-gradient)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "#fff", flexShrink: 0 }}>
-                    {(dm.senderDisplayName ?? "?")[0].toUpperCase()}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{dm.senderDisplayName ?? "User"}</div>
-                    {!dm.read && <span className="chip chip-new" style={{ fontSize: 10, marginTop: 2 }}>New</span>}
-                  </div>
-                </div>
-                <TimeDisplay iso={dm.createdAt} />
-              </div>
-              <p style={{ fontSize: 14, color: "var(--slate)", margin: 0, lineHeight: 1.6 }}>{dm.message}</p>
-            </div>
-          ))}
+      <header style={{ marginBottom: 24 }}>
+        <p className="label-micro" style={{ color: "var(--purple)", marginBottom: 7 }}>Creator inbox</p>
+        <h1 className="page-title" style={{ marginBottom: 8 }}>Just for You</h1>
+        <p style={{ color: "var(--muted)", maxWidth: 620 }}>Creator-only messages. Respond privately, moderate safely, or create an anonymous Public Answer.</p>
+      </header>
+      {error && <ErrorBanner message={error} onRetry={load} />}
+      <div className="privacy-lock" role="note" style={{ marginBottom: 18 }}><Icon name="shield" /><span>Public Answers include only the edited public prompt and your response. Sender identity is never included in the public payload.</span></div>
+      <div className="surface" style={{ overflow: "hidden" }}>
+        <div className="tabs" role="tablist" aria-label="Message filters">
+          {(["unread", "all", "answered"] as Filter[]).map((value) => <button key={value} role="tab" aria-selected={filter === value} className={`tab ${filter === value ? "active" : ""}`} onClick={() => setFilter(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}
         </div>
-      )}
+        <div className="creator-inbox-grid" style={{ display: "grid", gridTemplateColumns: "minmax(260px, 36%) minmax(0, 1fr)", minHeight: 560 }}>
+          <section aria-label="Creator-only messages" style={{ borderRight: "1px solid var(--border)", overflowY: "auto" }}>
+            {filtered.length === 0 ? <EmptyState message="Nothing here yet" sub={filter === "unread" ? "New creator-only messages will appear here." : "No messages match this filter."} /> : filtered.map((item) => <WhisperListItem key={item.id} whisper={item} selected={selected?.id === item.id} onSelect={setSelected} />)}
+          </section>
+          <section aria-label="Selected message" style={{ minWidth: 0, overflowY: "auto" }}>
+            {selected ? <WhisperDetail key={selected.id} whisper={selected} onStitchComplete={load} onBack={() => setSelected(null)} /> : <EmptyState message="Select a message" sub="Choose a creator-only message to respond or create a Public Answer." />}
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
