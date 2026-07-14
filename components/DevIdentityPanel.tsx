@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   getDevIdentity,
@@ -8,6 +8,7 @@ import {
   setDevCreatorId,
   clearDevIdentity,
   enableDevIdentityMode,
+  isDevIdentityModeEnabled,
 } from "@/lib/identity/dev-identity";
 import { clearAuthState } from "@/lib/identity/auth";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
@@ -53,6 +54,32 @@ export default function DevIdentityPanel() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [demoCtx, setDemoCtx] = useState<DemoContextResponse | null>(null);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development" || !isDevIdentityModeEnabled()) return;
+    let active = true;
+    const recover = async () => {
+      const current = getDevIdentity();
+      try {
+        if (!current.userId) throw new ApiError(401, "IDENTITY_REQUIRED", "Authentication required");
+        if (current.creatorId) await apiClient.get("/api/creator/profile");
+        else await apiClient.get("/api/v1/feed?scope=following&limit=1");
+      } catch (reason) {
+        if (!(reason instanceof ApiError) || ![401, 403, 404].includes(reason.status)) return;
+        const context = await apiClient.get<DemoContextResponse>("/api/dev/demo-context");
+        if (!active) return;
+        clearAuthState();
+        setDevUserId(context.userId);
+        setDevCreatorId(context.creatorId);
+        setUserId(context.userId);
+        setCreatorId(context.creatorId);
+        setDemoCtx(context);
+        window.dispatchEvent(new Event("storage"));
+      }
+    };
+    void recover().catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   if (process.env.NODE_ENV !== "development") {
     return null;
