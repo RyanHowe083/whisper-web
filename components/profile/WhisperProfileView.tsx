@@ -8,6 +8,7 @@ import PublicTopEight from "@/components/public/PublicTopEight";
 import Link from "next/link";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
+import SavedPostCard from "@/components/profile/SavedPostCard";
 import { getMediaType, isRenderableMedia, resolveMediaUrl } from "@/lib/media";
 
 type ProfileTab = "posts" | "media" | "clips" | "saved";
@@ -123,12 +124,56 @@ function PeopleDialog({ profileId, kind, close, openCreator, toggleFollow, notif
 function SavedContent({ openLightbox }: { openLightbox: (url: string, title?: string) => void }) {
   const [kind, setKind] = useState<"bookmarks" | "liked-posts">("bookmarks");
   const [page, setPage] = useState<SavedPostsPageResponse | null>(null);
+  const [creators, setCreators] = useState<Record<string, CreatorProfileResponse>>({});
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
-  useEffect(() => { let active = true; void apiClient.get<SavedPostsPageResponse>(`/api/v1/me/${kind}`).then((value) => { if (active) setPage(value); }).catch((reason) => { if (active) setError(reason instanceof ApiError ? reason.message : "Saved posts could not be loaded"); }); return () => { active = false; }; }, [kind, reload]);
-  const changeKind = (value: "bookmarks" | "liked-posts") => { setPage(null); setError(""); setKind(value); };
+  useEffect(() => {
+    let active = true;
+    void apiClient.get<SavedPostsPageResponse>(`/api/v1/me/${kind}?limit=20`).then((value) => {
+      if (active) setPage(value);
+    }).catch((reason) => {
+      if (active) setError(reason instanceof ApiError ? reason.message : "Saved posts could not be loaded");
+    });
+    return () => { active = false; };
+  }, [kind, reload]);
+  useEffect(() => {
+    if (!page?.items.length) return;
+    let active = true;
+    const creatorIds = [...new Set(page.items.map((post) => post.creatorId))];
+    void Promise.all(creatorIds.map((creatorId) => apiClient.get<CreatorProfileResponse>(`/api/creators/${encodeURIComponent(creatorId)}`).catch(() => null))).then((profiles) => {
+      if (!active) return;
+      setCreators((current) => ({
+        ...current,
+        ...Object.fromEntries(profiles.filter((profile): profile is CreatorProfileResponse => Boolean(profile)).map((profile) => [profile.id, profile])),
+      }));
+    });
+    return () => { active = false; };
+  }, [page]);
+  const changeKind = (value: "bookmarks" | "liked-posts") => { setPage(null); setCreators({}); setError(""); setKind(value); };
   const retry = () => { setPage(null); setError(""); setReload((value) => value + 1); };
-  return <section className="saved-content panel"><div className="saved-tabs" role="tablist"><button role="tab" aria-selected={kind === "bookmarks"} className={kind === "bookmarks" ? "active" : ""} type="button" onClick={() => changeKind("bookmarks")}>Bookmarks</button><button role="tab" aria-selected={kind === "liked-posts"} className={kind === "liked-posts" ? "active" : ""} type="button" onClick={() => changeKind("liked-posts")}>Likes</button></div>{error ? <Empty icon={<Shield />} title="Saved posts unavailable" body={error} action="Retry" onAction={retry} /> : !page ? <div className="feed-loading" role="status">Loading saved posts…</div> : page.items.length ? <div className="profile-posts">{page.items.map((post) => <article className="mini-post" key={post.id}><h3>{post.title}</h3><p>{post.content}</p>{post.mediaUrl && <button type="button" className="secondary-cta" onClick={() => openLightbox(post.mediaUrl!, post.title)}>Open media</button>}</article>)}</div> : <Empty icon={kind === "bookmarks" ? <Bookmark /> : <Heart />} title={kind === "bookmarks" ? "No bookmarks yet" : "No liked posts yet"} body="Posts saved here remain private." />}</section>;
+  const loadMore = async () => {
+    if (!page?.nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const nextPage = await apiClient.get<SavedPostsPageResponse>(`/api/v1/me/${kind}?limit=20&cursor=${encodeURIComponent(page.nextCursor)}`);
+      setPage({ items: [...page.items, ...nextPage.items], nextCursor: nextPage.nextCursor });
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "More saved posts could not be loaded");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+  return <section className="saved-content panel">
+    <div className="saved-tabs" role="tablist">
+      <button role="tab" aria-selected={kind === "bookmarks"} className={kind === "bookmarks" ? "active" : ""} type="button" onClick={() => changeKind("bookmarks")}>Bookmarks</button>
+      <button role="tab" aria-selected={kind === "liked-posts"} className={kind === "liked-posts" ? "active" : ""} type="button" onClick={() => changeKind("liked-posts")}>Likes</button>
+    </div>
+    {error ? <Empty icon={<Shield />} title="Saved posts unavailable" body={error} action="Retry" onAction={retry} /> : !page ? <div className="feed-loading" role="status">Loading saved posts…</div> : page.items.length ? <div className="saved-post-list">
+      {page.items.map((post) => <SavedPostCard key={post.id} post={post} creator={creators[post.creatorId]} kind={kind} openLightbox={openLightbox} />)}
+      {page.nextCursor && <button className="secondary-cta saved-post-load-more" type="button" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load more"}</button>}
+    </div> : <Empty icon={kind === "bookmarks" ? <Bookmark /> : <Heart />} title={kind === "bookmarks" ? "No bookmarks yet" : "No liked posts yet"} body="Posts saved here remain private." />}
+  </section>;
 }
 
 function PostList({ posts, profile, openLightbox, emptyAction }: { posts: PostResponse[]; profile: CreatorProfileResponse | null; openLightbox: (url: string, title?: string) => void; emptyAction: () => void }) {
