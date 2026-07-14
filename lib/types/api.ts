@@ -39,6 +39,21 @@ export interface PostResponse {
   scheduledAt: string | null;
 }
 
+export interface RepostCreatorResponse {
+  id: string;
+  displayName: string;
+  username: string | null;
+  avatarUrl: string | null;
+  verified: boolean;
+}
+
+export interface RepostResponse {
+  id: string;
+  repostedAt: string;
+  originalPost: PostResponse;
+  originalCreator: RepostCreatorResponse;
+}
+
 export type ConversationMode = "PUBLIC" | "JUST_CREATOR" | "CREATOR_CURATED" | "FOLLOWERS_ONLY" | "TOP_8_ONLY" | "SUPPORTERS_ONLY" | "DISABLED";
 
 export type PostAudience = "PUBLIC" | "FOLLOWERS" | "TOP_8" | "SUPPORTERS";
@@ -236,6 +251,10 @@ export interface FeedItemResponse {
   promoted: boolean;
   conversationMode: ConversationMode | null;
   audience: PostAudience | null;
+  originalPostId?: string | null;
+  reposterCreatorId?: string | null;
+  reposterDisplayName?: string | null;
+  reposterAvatarUrl?: string | null;
 }
 
 export interface FeedPageResponse {

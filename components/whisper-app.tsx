@@ -37,9 +37,10 @@ import {
 } from "lucide-react";
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { ClipResponse, CreatorProfileResponse, CreatorSearchResponse, DirectMessageResponse, FeedItemResponse, FeedPageResponse, FeedScope, GifSearchItemResponse, InboxUnreadCountsResponse, LiveSessionResponse, NotificationResponse, PostResponse, ReplyMediaUploadResponse, ReplyResponse } from "@/lib/types/api";
+import type { ClipResponse, CreatorProfileResponse, CreatorSearchResponse, DirectMessageResponse, FeedItemResponse, FeedPageResponse, FeedScope, GifSearchItemResponse, InboxUnreadCountsResponse, LiveSessionResponse, NotificationResponse, PostResponse, ReplyMediaUploadResponse, ReplyResponse, RepostResponse } from "@/lib/types/api";
 import type { Audience, InboxTab, Modal, View } from "@/lib/ui-types";
 import WhisperProfileView from "@/components/profile/WhisperProfileView";
+import RepostAttribution from "@/components/reposts/RepostAttribution";
 import { logout } from "@/lib/identity/auth";
 import FeedControls from "@/components/feed/FeedControls";
 import FeedReasonMenu from "@/components/feed/FeedReasonMenu";
@@ -107,6 +108,7 @@ export default function WhisperApp() {
   const [selectedDirectMessageId, setSelectedDirectMessageId] = useState<string | null>(null);
   const [profileTab, setProfileTab] = useState<"posts" | "media" | "clips" | "saved">("posts");
   const [posts, setPosts] = useState<PostResponse[]>([]);
+  const [reposts, setReposts] = useState<RepostResponse[]>([]);
   const [profile, setProfile] = useState<CreatorProfileResponse | null>(null);
   const [creatorDirectory, setCreatorDirectory] = useState<CreatorSearchResponse[]>([]);
   const [postMedia, setPostMedia] = useState<File | null>(null);
@@ -157,8 +159,9 @@ export default function WhisperApp() {
         setSelectedDirectMessageId((current) => current ?? messages[0]?.id ?? null);
         try {
           const ownProfile = await apiClient.get<CreatorProfileResponse>("/api/creator/profile");
-          const [ownPosts, ownClips, justForYou] = await Promise.all([
+          const [ownPosts, ownReposts, ownClips, justForYou] = await Promise.all([
             apiClient.get<PostResponse[]>("/api/creator/posts"),
+            apiClient.get<RepostResponse[]>(`/api/creators/${encodeURIComponent(ownProfile.id)}/reposts`),
             apiClient.get<ClipResponse[]>(`/api/creators/${encodeURIComponent(ownProfile.id)}/clips`),
             apiClient.get<ReplyResponse[]>("/api/v1/inbox/just-for-you"),
           ]);
@@ -166,6 +169,7 @@ export default function WhisperApp() {
           setPosts(ownPosts
             .filter((post) => post.published)
             .sort((a, b) => new Date(b.publishedAt ?? b.createdAt).getTime() - new Date(a.publishedAt ?? a.createdAt).getTime()));
+          setReposts(ownReposts);
           setCreatorDirectory(directory.filter((creator) => creator.creatorId !== ownProfile.id));
           setPublishedClips(ownClips);
           setPrivateReplies(justForYou);
@@ -173,6 +177,7 @@ export default function WhisperApp() {
           if (!(error instanceof ApiError && (error.status === 403 || error.status === 404))) throw error;
           setProfile(null);
           setPosts([]);
+          setReposts([]);
           setPublishedClips([]);
           setPrivateReplies([]);
         }
@@ -182,7 +187,11 @@ export default function WhisperApp() {
     };
     void load();
     window.addEventListener("storage", load);
-    return () => window.removeEventListener("storage", load);
+    window.addEventListener("whisper:reposts-changed", load);
+    return () => {
+      window.removeEventListener("storage", load);
+      window.removeEventListener("whisper:reposts-changed", load);
+    };
   }, []);
 
   useEffect(() => {
@@ -418,7 +427,7 @@ export default function WhisperApp() {
           {view === "explore" && <ExploreView query={search} setQuery={setSearch} followed={followed} toggleFollow={toggleFollow} navigate={navigate} directory={creatorDirectory} openCreator={openCreatorProfile} liveSessions={liveSessions} />}
           {view === "clips" && <ClipsView clips={publishedClips} playing={playing} setPlaying={setPlaying} openEditor={() => window.location.assign("/host/clips")} openLightbox={openLightbox} />}
           {view === "inbox" && <InboxView tab={inboxTab} setTab={setInboxTab} selectedReply={selectedReplyIndex} setSelectedReply={setSelectedReplyIndex} selectedMessageId={selectedDirectMessageId} setSelectedMessageId={setSelectedDirectMessageId} openAnswer={() => setModal("public-answer")} notify={setToast} replies={privateReplies} setReplies={setPrivateReplies} messages={directMessages} setMessages={setDirectMessages} notifications={notifications} openNotification={openNotification} creatorId={profile?.id ?? null} counts={unreadCounts} setCounts={setUnreadCounts} />}
-          {view === "profile" && <WhisperProfileView tab={profileTab} setTab={setProfileTab} openSettings={() => window.location.assign("/creator/profile")} editProfile={() => setModal("edit-profile")} newPost={() => setModal("create")} goLive={openLiveStudio} profile={profile} posts={posts} clips={publishedClips} toggleFollow={toggleFollow} openCreator={openCreatorProfile} openLightbox={openLightbox} notify={setToast} />}
+          {view === "profile" && <WhisperProfileView tab={profileTab} setTab={setProfileTab} openSettings={() => window.location.assign("/creator/profile")} editProfile={() => setModal("edit-profile")} newPost={() => setModal("create")} goLive={openLiveStudio} profile={profile} posts={posts} reposts={reposts} clips={publishedClips} toggleFollow={toggleFollow} openCreator={openCreatorProfile} openLightbox={openLightbox} notify={setToast} />}
         </main>
       )}
 
@@ -494,10 +503,11 @@ function DiscoveryRail({ navigate, followed, toggleFollow, directory, openCreato
 }
 
 function FeedItemCard({ item, scope, notify, openLightbox, removed }: { item: FeedItemResponse; scope: FeedScope; notify: (text: string) => void; openLightbox: (url: string, title?: string) => void; removed: () => void }) {
-  if (item.itemType === "CREATOR_POST" || item.itemType === "PROMOTED_POST") {
+  if (item.itemType === "CREATOR_POST" || item.itemType === "PROMOTED_POST" || item.itemType === "REPOST") {
     if (!item.conversationMode || !item.audience) return <div className="feed-item-shell"><FeedReasonMenu item={item} scope={scope} removed={removed} notify={notify} /><div className="feed-page-error" role="alert"><span>This post’s privacy settings could not be loaded safely.</span><button type="button" onClick={removed}>Retry</button></div></div>;
+    if (item.itemType === "REPOST" && (!item.originalPostId || !item.reposterCreatorId || !item.reposterDisplayName)) return <div className="feed-item-shell"><div className="feed-page-error" role="alert"><span>This repost could not be attributed safely.</span><button type="button" onClick={removed}>Retry</button></div></div>;
     const post: PostResponse = {
-      id: item.itemId,
+      id: item.itemType === "REPOST" ? item.originalPostId! : item.itemId,
       creatorId: item.creatorId,
       title: item.title ?? "Post",
       content: item.previewText ?? "",
@@ -509,7 +519,7 @@ function FeedItemCard({ item, scope, notify, openLightbox, removed }: { item: Fe
       audience: item.audience,
       scheduledAt: null,
     };
-    return <div className="feed-item-shell"><FeedReasonMenu item={item} scope={scope} removed={removed} notify={notify} /><PostCard post={post} creatorName={item.creatorDisplayName ?? "Creator"} creatorAvatarUrl={item.creatorAvatarUrl} onMedia={() => item.mediaPreviewUrl && openLightbox(item.mediaPreviewUrl, item.title ?? undefined)} onThread={() => item.destinationUrl && window.location.assign(item.destinationUrl)} notify={notify} /></div>;
+    return <div className={`feed-item-shell ${item.itemType === "REPOST" ? "feed-repost-shell" : ""}`}><FeedReasonMenu item={item} scope={scope} removed={removed} notify={notify} />{item.itemType === "REPOST" && <RepostAttribution creatorId={item.reposterCreatorId!} displayName={item.reposterDisplayName!} avatarUrl={item.reposterAvatarUrl} repostedAt={item.createdAt} />}<PostCard post={post} creatorName={item.creatorDisplayName ?? "Creator"} creatorAvatarUrl={item.creatorAvatarUrl} onMedia={() => item.mediaPreviewUrl && openLightbox(item.mediaPreviewUrl, item.title ?? undefined)} onThread={() => item.destinationUrl && window.location.assign(item.destinationUrl)} notify={notify} /></div>;
   }
   return <div className="feed-item-shell"><FeedReasonMenu item={item} scope={scope} removed={removed} notify={notify} /><article className="post-card public-answer-card"><header className="post-author"><button type="button" className="author-button" onClick={() => window.location.assign(`/c/${item.creatorId}`)}><span className="avatar-ring"><AvatarDisplay name={item.creatorDisplayName ?? "Creator"} avatarUrl={item.creatorAvatarUrl} size={54} borderRadius="50%" /></span><span><strong>{item.creatorDisplayName ?? "Creator"}</strong><small>{new Date(item.createdAt).toLocaleDateString()} · Public Answer</small></span></button></header><span className="eyebrow">{item.itemType === "LIVE_SESSION" ? "Live now" : "Public Answer"}</span><h2>{item.title}</h2><p>{item.previewText}</p><button className="secondary-cta" type="button" onClick={() => item.destinationUrl && window.location.assign(item.destinationUrl)}>{item.actionLabel ?? "Open"}</button></article></div>;
 }
@@ -568,6 +578,10 @@ function PostCard({ post, creatorName, creatorAvatarUrl, onMedia, onThread, noti
       setReposted(interaction.reposted);
       setLikeCount(interaction.likeCount);
       setRepostCount(interaction.repostCount);
+      if (type === "reposts") {
+        window.dispatchEvent(new Event("whisper:reposts-changed"));
+        notify(enabled ? "Repost removed" : "Reposted to your profile");
+      }
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "The interaction could not be saved");
     }

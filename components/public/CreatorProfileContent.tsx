@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import type { CreatorProfileResponse, PostResponse, StitchResponse, LiveSessionResponse, ClipResponse } from "@/lib/types/api";
+import type { CreatorProfileResponse, PostResponse, StitchResponse, LiveSessionResponse, ClipResponse, RepostResponse } from "@/lib/types/api";
 import { apiClient, ApiError } from "@/lib/api/client";
 import CreatorHeader from "@/components/public/CreatorHeader";
 import PostCardWithReply from "@/components/public/PostCardWithReply";
@@ -14,14 +14,17 @@ import PublicTopEight from "@/components/public/PublicTopEight";
 import SignalScorePanel from "@/components/public/SignalScorePanel";
 import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
 import { getMediaType, isRenderableMedia } from "@/lib/media";
+import RepostCard from "@/components/reposts/RepostCard";
 
 type FeedEntry =
   | { kind: "post"; date: string; post: PostResponse }
+  | { kind: "repost"; date: string; repost: RepostResponse }
   | { kind: "stitch"; date: string; stitch: StitchResponse };
 
-function mergeAndSort(posts: PostResponse[], stitches: StitchResponse[]): FeedEntry[] {
+function mergeAndSort(posts: PostResponse[], reposts: RepostResponse[], stitches: StitchResponse[]): FeedEntry[] {
   const entries: FeedEntry[] = [
     ...posts.map((p) => ({ kind: "post" as const, date: p.publishedAt ?? p.createdAt, post: p })),
+    ...reposts.map((repost) => ({ kind: "repost" as const, date: repost.repostedAt, repost })),
     ...stitches.map((s) => ({ kind: "stitch" as const, date: s.publishedAt ?? s.createdAt, stitch: s })),
   ];
   entries.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -36,6 +39,7 @@ interface Props {
 export default function CreatorProfileContent({ creatorId, showFollow = true }: Props) {
   const [creator, setCreator] = useState<CreatorProfileResponse | null>(null);
   const [posts, setPosts] = useState<PostResponse[]>([]);
+  const [reposts, setReposts] = useState<RepostResponse[]>([]);
   const [stitches, setStitches] = useState<StitchResponse[]>([]);
   const [liveSession, setLiveSession] = useState<LiveSessionResponse | null>(null);
   const [clips, setClips] = useState<ClipResponse[]>([]);
@@ -51,12 +55,14 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
     setLoading(true);
     setError(null);
     try {
-      const [creatorData, postsData] = await Promise.all([
+      const [creatorData, postsData, repostsData] = await Promise.all([
         apiClient.get<CreatorProfileResponse>(`/api/creators/${encodeURIComponent(creatorId)}`),
         apiClient.get<PostResponse[]>(`/api/creators/${encodeURIComponent(creatorId)}/posts`),
+        apiClient.get<RepostResponse[]>(`/api/creators/${encodeURIComponent(creatorId)}/reposts`),
       ]);
       setCreator(creatorData);
       setPosts(postsData);
+      setReposts(repostsData);
       apiClient.get<CreatorProfileResponse>("/api/creator/profile").then((ownProfile) => setIsOwner(ownProfile.id === creatorId)).catch(() => setIsOwner(false));
       apiClient.get<ClipResponse[]>(`/api/creators/${encodeURIComponent(creatorId)}/clips`).then(setClips).catch(() => setClips([]));
       try {
@@ -114,7 +120,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
 
   if (!creator) return <main className="page-wrap public-profile-error"><ErrorBanner message={error || "Creator not found."} onRetry={fetchData} /></main>;
 
-  const feed = mergeAndSort(posts, stitches);
+  const feed = mergeAndSort(posts, reposts, stitches);
   const firstPostId = posts[0]?.id;
 
   return (
@@ -151,6 +157,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
 
       {tab === "feed" && <div style={{ display: "flex", flexDirection: "column" as const, gap: 14 }}>
         {feed.map((entry) => {
+          if (entry.kind === "repost") return <RepostCard key={`repost-${entry.repost.id}`} repost={entry.repost} reposter={{ id: creator.id, displayName: creator.displayName, avatarUrl: creator.avatarUrl }} />;
           if (entry.kind === "stitch") {
             const s = entry.stitch;
             return (

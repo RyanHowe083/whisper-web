@@ -3,12 +3,13 @@
 import { Bookmark, Check, Heart, Image as ImageIcon, Plus, Radio, Search, Settings, Shield, Sparkles, Users, X } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { ClipResponse, CreatorProfileResponse, PostResponse, ProfileListPageResponse, ProfileListUserResponse, SavedPostsPageResponse } from "@/lib/types/api";
+import type { ClipResponse, CreatorProfileResponse, PostResponse, ProfileListPageResponse, ProfileListUserResponse, RepostResponse, SavedPostsPageResponse } from "@/lib/types/api";
 import PublicTopEight from "@/components/public/PublicTopEight";
 import Link from "next/link";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
 import SavedPostCard from "@/components/profile/SavedPostCard";
+import RepostCard from "@/components/reposts/RepostCard";
 import { getMediaType, isRenderableMedia, resolveMediaUrl } from "@/lib/media";
 
 type ProfileTab = "posts" | "media" | "clips" | "saved";
@@ -22,6 +23,7 @@ interface Props {
   goLive: () => void;
   profile: CreatorProfileResponse | null;
   posts: PostResponse[];
+  reposts: RepostResponse[];
   clips: ClipResponse[];
   toggleFollow: (creatorId: string) => Promise<boolean>;
   openCreator: (creatorId: string) => void;
@@ -50,7 +52,7 @@ export default function WhisperProfileView(props: Props) {
     </section>
     {profile && <PublicTopEight creatorId={profile.id} isOwner />}
     <div className="profile-tabs" role="tablist">{(["posts", "media", "clips", "saved"] as ProfileTab[]).map((tab) => <button key={tab} role="tab" aria-selected={props.tab === tab} className={props.tab === tab ? "active" : ""} onClick={() => props.setTab(tab)} type="button">{{ posts: "Posts & Public Answers", media: "Media", clips: "Clips", saved: "Saved" }[tab]}</button>)}</div>
-    {props.tab === "posts" && <PostList posts={props.posts} profile={profile} openLightbox={props.openLightbox} emptyAction={props.newPost} />}
+    {props.tab === "posts" && <PostList posts={props.posts} reposts={props.reposts} profile={profile} openLightbox={props.openLightbox} emptyAction={props.newPost} />}
     {props.tab === "media" && <MediaGrid posts={props.posts} openLightbox={props.openLightbox} />}
     {props.tab === "clips" && <ClipsGrid clips={props.clips} openLightbox={props.openLightbox} />}
     {props.tab === "saved" && <SavedContent openLightbox={props.openLightbox} />}
@@ -176,8 +178,15 @@ function SavedContent({ openLightbox }: { openLightbox: (url: string, title?: st
   </section>;
 }
 
-function PostList({ posts, profile, openLightbox, emptyAction }: { posts: PostResponse[]; profile: CreatorProfileResponse | null; openLightbox: (url: string, title?: string) => void; emptyAction: () => void }) {
-  return <div className="profile-posts">{posts.length ? posts.map((post) => <article className="mini-post panel" key={post.id}><div><Avatar name={profile?.displayName} /><span><strong>{profile?.displayName ?? "Creator"}</strong><small>Public post · {new Date(post.publishedAt ?? post.createdAt).toLocaleDateString()}</small></span></div><p>{post.content}</p>{isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl)) && <MediaRenderer className="mini-media" src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} onClick={getMediaType(post.mediaUrl) === "image" ? () => openLightbox(post.mediaUrl!, post.title) : undefined} />}</article>) : <Empty icon={<Plus />} title="No posts yet" body="Create your first post to share it here." action="Create post" onAction={emptyAction} />}</div>;
+function PostList({ posts, reposts, profile, openLightbox, emptyAction }: { posts: PostResponse[]; reposts: RepostResponse[]; profile: CreatorProfileResponse | null; openLightbox: (url: string, title?: string) => void; emptyAction: () => void }) {
+  const entries = [
+    ...posts.map((post) => ({ kind: "post" as const, date: post.publishedAt ?? post.createdAt, post })),
+    ...reposts.map((repost) => ({ kind: "repost" as const, date: repost.repostedAt, repost })),
+  ].sort((left, right) => new Date(right.date).getTime() - new Date(left.date).getTime());
+  if (!entries.length) return <div className="profile-posts"><Empty icon={<Plus />} title="No posts yet" body="Create or repost something to share it here." action="Create post" onAction={emptyAction} /></div>;
+  return <div className="profile-posts">{entries.map((entry) => entry.kind === "repost"
+    ? <RepostCard key={`repost-${entry.repost.id}`} repost={entry.repost} reposter={{ id: profile?.id ?? "", displayName: profile?.displayName ?? "Creator", avatarUrl: profile?.avatarUrl }} openLightbox={openLightbox} />
+    : <article className="mini-post panel" key={entry.post.id}><div><Avatar name={profile?.displayName} /><span><strong>{profile?.displayName ?? "Creator"}</strong><small>Public post · {new Date(entry.post.publishedAt ?? entry.post.createdAt).toLocaleDateString()}</small></span></div><p>{entry.post.content}</p>{isRenderableMedia(entry.post.mediaUrl, getMediaType(entry.post.mediaUrl)) && <MediaRenderer className="mini-media" src={entry.post.mediaUrl} type={getMediaType(entry.post.mediaUrl)} alt={entry.post.title} onClick={getMediaType(entry.post.mediaUrl) === "image" ? () => openLightbox(entry.post.mediaUrl!, entry.post.title) : undefined} />}</article>)}</div>;
 }
 
 function MediaGrid({ posts, openLightbox }: { posts: PostResponse[]; openLightbox: (url: string, title?: string) => void }) {
