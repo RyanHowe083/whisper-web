@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest";
+import { conversationDisclosure, requiredReplyVisibility } from "./conversation";
+
+describe("conversation privacy", () => {
+  it("defaults public modes to public replies", () => {
+    expect(requiredReplyVisibility("PUBLIC")).toBe("PUBLIC");
+    expect(conversationDisclosure("PUBLIC", "Maya").whoCanSee).toBe("Everyone");
+  });
+
+  it("describes Just for You without preselecting reuse consent", () => {
+    expect(requiredReplyVisibility("JUST_CREATOR")).toBe("CREATOR_ONLY");
+    expect(conversationDisclosure("JUST_CREATOR", "Maya").publicAnswer).toContain("separate permission");
+  });
+
+  it("makes curated review visibility explicit", () => {
+    expect(conversationDisclosure("CREATOR_CURATED", "Maya").whoCanSee).toContain("until approved");
+  });
+});

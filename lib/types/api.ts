@@ -34,7 +34,14 @@ export interface PostResponse {
   published: boolean;
   createdAt: string;
   publishedAt: string | null;
+  conversationMode: ConversationMode;
+  audience: PostAudience;
+  scheduledAt: string | null;
 }
+
+export type ConversationMode = "PUBLIC" | "JUST_CREATOR" | "CREATOR_CURATED" | "FOLLOWERS_ONLY" | "TOP_8_ONLY" | "SUPPORTERS_ONLY" | "DISABLED";
+
+export type PostAudience = "PUBLIC" | "FOLLOWERS" | "TOP_8" | "SUPPORTERS";
 
 export interface ReplyResponse {
   id: string;
@@ -52,6 +59,7 @@ export interface ReplyResponse {
   publicAnswerId: string | null;
   mediaUrls: string[];
   gifUrl: string | null;
+  moderationStatus: "APPROVED" | "PENDING" | "REJECTED";
 }
 
 export interface CreatorProfileResponse {
@@ -76,6 +84,8 @@ export interface PostCreateRequest {
   title: string;
   content: string;
   mediaUrl?: string;
+  conversationMode: ConversationMode;
+  audience: PostAudience;
 }
 
 export interface AuthResponse {

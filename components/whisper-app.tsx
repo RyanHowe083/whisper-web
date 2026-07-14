@@ -450,6 +450,9 @@ function FeedItemCard({ item, notify, openLightbox }: { item: FeedItemResponse; 
       published: true,
       createdAt: item.createdAt,
       publishedAt: item.createdAt,
+      conversationMode: "PUBLIC",
+      audience: "PUBLIC",
+      scheduledAt: null,
     };
     return <PostCard post={post} creatorName={item.creatorDisplayName ?? "Creator"} onMedia={() => item.mediaPreviewUrl && openLightbox(item.mediaPreviewUrl, item.title ?? undefined)} onThread={() => item.destinationUrl && window.location.assign(item.destinationUrl)} notify={notify} />;
   }
@@ -654,6 +657,7 @@ function ClipsView({ clips, playing, setPlaying, openEditor, openLightbox }: { c
 }
 
 function InboxView({ tab, setTab, selectedReply, setSelectedReply, selectedMessageId, setSelectedMessageId, openAnswer, notify, replies, setReplies, messages, setMessages, notifications, openNotification, creatorId, counts, setCounts }: { tab: InboxTab; setTab: (v: InboxTab) => void; selectedReply: number; setSelectedReply: (v: number) => void; selectedMessageId: string | null; setSelectedMessageId: (id: string | null) => void; openAnswer: () => void; notify: (t: string) => void; replies: ReplyResponse[]; setReplies: (replies: ReplyResponse[] | ((current: ReplyResponse[]) => ReplyResponse[])) => void; messages: DirectMessageResponse[]; setMessages: (messages: DirectMessageResponse[] | ((current: DirectMessageResponse[]) => DirectMessageResponse[])) => void; notifications: NotificationResponse[]; openNotification: (item: NotificationResponse, section?: "activity" | "system") => void; creatorId: string | null; counts: InboxUnreadCountsResponse; setCounts: (counts: InboxUnreadCountsResponse) => void }) {
+  const [moderatingReplyId, setModeratingReplyId] = useState<string | null>(null);
   const activeReply = replies[selectedReply] ?? null;
   const unreadMessages = messages.filter((message) => message.recipientCreatorId === creatorId && !message.read).length;
   const systemTypes = new Set(["ENTITLEMENT_GRANTED", "ENTITLEMENT_REVOKED", "MODERATION_ACTION", "CLIPPER_PERMISSION_GRANTED", "CLIPPER_PERMISSION_REVOKED"]);
@@ -661,6 +665,18 @@ function InboxView({ tab, setTab, selectedReply, setSelectedReply, selectedMessa
   const systemItems = notifications.filter((item) => systemTypes.has(item.type));
   const selectReply = (index: number) => {
     setSelectedReply(index);
+  };
+  const moderateReply = async (reply: ReplyResponse, status: "APPROVED" | "REJECTED") => {
+    setModeratingReplyId(reply.id);
+    try {
+      const updated = await apiClient.patch<ReplyResponse>(`/api/v1/creator/replies/${reply.id}/moderation`, { status });
+      setReplies((current) => current.map((item) => item.id === updated.id ? updated : item));
+      notify(status === "APPROVED" ? "Reply approved for the configured audience" : "Reply rejected and kept private");
+    } catch (error) {
+      notify(error instanceof ApiError ? error.message : "The moderation decision could not be saved");
+    } finally {
+      setModeratingReplyId(null);
+    }
   };
   useEffect(() => {
     if (tab !== "private" || !activeReply || activeReply.read) return;
@@ -680,7 +696,7 @@ function InboxView({ tab, setTab, selectedReply, setSelectedReply, selectedMessa
       {tab === "activity" && <div className="activity-list">{activityItems.length ? activityItems.map((item, index) => <button type="button" key={item.id} onClick={() => void openNotification(item)}><Avatar index={index} size="md" /><span><strong>{item.title}</strong><small>{item.body}</small></span><ChevronDown /></button>) : <EmptyState icon={<Bell />} title="No activity yet" body="New replies, follows, and live events will appear here." />}</div>}
       {tab === "messages" && <DirectMessagesView messages={messages} setMessages={setMessages} selectedMessageId={selectedMessageId} setSelectedMessageId={setSelectedMessageId} creatorId={creatorId} notify={notify} />}
       {tab === "system" && <div className="activity-list">{systemItems.length ? systemItems.map((item) => <button key={item.id} type="button" onClick={() => void openNotification(item, "system")}><span className="system-icon"><Shield /></span><span><strong>{item.title}</strong><small>{item.body}</small></span><ChevronDown /></button>) : <EmptyState icon={<Shield />} title="No system messages" body="Account and moderation updates will appear here." />}</div>}
-      {tab === "private" && (activeReply ? <div className="private-inbox"><div className="message-list">{replies.map((item, index) => <button type="button" key={item.id} className={selectedReply === index ? "active" : ""} onClick={() => selectReply(index)}><Avatar index={index} size="md" /><span><strong>{item.anonymous ? "Anonymous" : item.sender?.displayName ?? "Reply"}{!item.read && <i />}</strong><small>{item.text}</small></span></button>)}</div><section className="message-detail"><div className="message-detail-head"><Avatar index={selectedReply} size="lg" /><div><span className="eyebrow">Just for You</span><h2>{activeReply.anonymous ? "Anonymous" : activeReply.sender?.displayName ?? "Reply"}</h2><small>Visible only to you and the sender</small></div><IconButton label="Message options"><Ellipsis /></IconButton></div><div className="message-bubble">{activeReply.text}</div>{activeReply.publicAnswerId ? <div className="answer-note"><Sparkles /><span><strong>Answered publicly</strong><small>The private sender remains hidden.</small></span><button type="button" onClick={() => window.location.assign(`/public-answers/${activeReply.publicAnswerId}`)}>View Public Answer</button></div> : activeReply.allowPublicAnswer && <div className="answer-note"><Sparkles /><span><strong>This sender allowed a Public Answer</strong><small>You can share selected text without revealing who sent it.</small></span><button type="button" onClick={openAnswer}>Create Public Answer</button></div>}</section></div> : <EmptyState icon={<Lock />} title="Nothing in Just for You" body="Creator-only replies will appear here." />)}
+      {tab === "private" && (activeReply ? <div className="private-inbox"><div className="message-list">{replies.map((item, index) => <button type="button" key={item.id} className={selectedReply === index ? "active" : ""} onClick={() => selectReply(index)}><Avatar index={index} size="md" /><span><strong>{item.anonymous ? "Anonymous" : item.sender?.displayName ?? "Reply"}{item.moderationStatus === "PENDING" ? " · Review" : ""}{!item.read && <i />}</strong><small>{item.text}</small></span></button>)}</div><section className="message-detail"><div className="message-detail-head"><Avatar index={selectedReply} size="lg" /><div><span className="eyebrow">Just for You</span><h2>{activeReply.anonymous ? "Anonymous" : activeReply.sender?.displayName ?? "Reply"}</h2><small>{activeReply.moderationStatus === "PENDING" ? "Awaiting creator review and not public" : "Visible only to you and the sender"}</small></div><IconButton label="Message options"><Ellipsis /></IconButton></div><div className="message-bubble">{activeReply.text}</div>{activeReply.moderationStatus === "PENDING" && <div className="answer-note"><Shield /><span><strong>Creator-Curated review</strong><small>Approval makes this reply visible to the post audience. Rejection keeps it private.</small></span><button type="button" disabled={moderatingReplyId === activeReply.id} onClick={() => void moderateReply(activeReply, "APPROVED")}>Approve</button><button type="button" disabled={moderatingReplyId === activeReply.id} onClick={() => void moderateReply(activeReply, "REJECTED")}>Reject</button></div>}{activeReply.publicAnswerId ? <div className="answer-note"><Sparkles /><span><strong>Answered publicly</strong><small>The private sender remains hidden.</small></span><button type="button" onClick={() => window.location.assign(`/public-answers/${activeReply.publicAnswerId}`)}>View Public Answer</button></div> : activeReply.allowPublicAnswer && <div className="answer-note"><Sparkles /><span><strong>This sender allowed a Public Answer</strong><small>You can share selected text without revealing who sent it.</small></span><button type="button" onClick={openAnswer}>Create Public Answer</button></div>}</section></div> : <EmptyState icon={<Lock />} title="Nothing in Just for You" body="Creator-only and Creator-Curated replies will appear here." />)}
     </div>
   );
 }

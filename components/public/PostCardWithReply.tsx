@@ -1,50 +1,38 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
+import { conversationDisclosure, conversationModeOptions, requiredReplyVisibility } from "@/lib/conversation";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
-import type { PostResponse, WhisperResponse } from "@/lib/types/api";
+import type { ConversationMode, PostResponse, ReplyResponse } from "@/lib/types/api";
 import TimeDisplay from "@/components/TimeDisplay";
-import StatusBadge from "@/components/StatusBadge";
 
-function WhisperThread({ postId, creatorName, refreshKey }: { postId: string; creatorName: string; refreshKey: number }) {
-  const [whispers, setWhispers] = useState<WhisperResponse[]>([]);
-  const [loading, setLoading] = useState(true);
+function ReplyThread({ postId, refreshKey }: { postId: string; refreshKey: number }) {
+  const [replies, setReplies] = useState<ReplyResponse[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    apiClient.get<WhisperResponse[]>(`/api/fan/posts/${encodeURIComponent(postId)}/whispers`)
-      .then(setWhispers)
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [postId, refreshKey]);
+    apiClient.get<ReplyResponse[]>(`/api/v1/posts/${encodeURIComponent(postId)}/replies`)
+      .then((items) => { setReplies(items); setError(null); })
+      .catch((reason) => setError(reason instanceof ApiError ? reason.message : "Replies could not be loaded."));
+  }, [postId, refreshKey, reload]);
 
-  if (loading || whispers.length === 0) return null;
+  if (error) {
+    return <div role="alert" className="inline-error">{error}<button type="button" className="btn btn-secondary btn-sm" onClick={() => { setError(null); setReplies(null); setReload((value) => value + 1); }}>Retry</button></div>;
+  }
+  if (!replies) return <div role="status" className="feed-loading">Loading replies…</div>;
+  if (!replies.length) return <div className="empty-state compact"><strong>No public replies yet</strong><span>Be the first to join this conversation.</span></div>;
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column" as const, gap: 8, marginTop: 12 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase" as const, letterSpacing: ".05em" }}>
-        🔒 Your private conversation
-      </div>
-      {whispers.map((w) => (
-        <div key={w.id} style={{ background: "var(--canvas)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", padding: "12px 14px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, gap: 8 }}>
-            <StatusBadge status={w.status} />
-            <TimeDisplay iso={w.createdAt} />
-          </div>
-          <p style={{ fontSize: 14, color: "var(--slate)", margin: 0, lineHeight: 1.5 }}>{w.message}</p>
-          {w.replyMessage && (
-            <div style={{ marginTop: 10, padding: "10px 12px", background: "var(--signal-gradient)", borderRadius: "var(--radius-sm)", borderLeft: "3px solid var(--purple)" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--purple)", marginBottom: 4 }}>{creatorName} replied</div>
-              <p style={{ fontSize: 14, color: "var(--ink)", margin: 0, lineHeight: 1.5 }}>{w.replyMessage}</p>
-            </div>
-          )}
-          {w.creatorReaction && (
-            <div style={{ marginTop: 6, fontSize: 12, color: "var(--muted)" }}>Reacted: {w.creatorReaction}</div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
+  return <div className="public-reply-list">{replies.map((reply) => <article key={reply.id} className="public-reply">
+    {reply.sender ? <Link href={`/u/${reply.sender.userId}`} className="public-reply-person">
+      <span className="avatar avatar-0 avatar-sm" role="img" aria-label={`${reply.sender.displayName ?? "Member"} avatar`} />
+      <strong>{reply.sender.displayName ?? "Member"}</strong>
+    </Link> : <strong>Member</strong>}
+    <p>{reply.text}</p>
+    <TimeDisplay iso={reply.createdAt} />
+  </article>)}</div>;
 }
 
 interface PostCardWithReplyProps {
@@ -54,8 +42,10 @@ interface PostCardWithReplyProps {
   whispersEnabled: boolean;
 }
 
-export default function PostCardWithReply({ post, creatorId, creatorName, whispersEnabled }: PostCardWithReplyProps) {
+export default function PostCardWithReply({ post, creatorName, whispersEnabled }: PostCardWithReplyProps) {
   const [message, setMessage] = useState("");
+  const [anonymous, setAnonymous] = useState(false);
+  const [allowPublicAnswer, setAllowPublicAnswer] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,121 +53,78 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
   const [expanded, setExpanded] = useState(false);
   const identity = getDevIdentity();
   const isLoggedIn = !!identity.userId;
+  const mode: ConversationMode = post.conversationMode ?? "PUBLIC";
+  const disclosure = conversationDisclosure(mode, creatorName);
+  const modeLabel = conversationModeOptions.find((option) => option.value === mode)?.label ?? "Public Replies";
+  const privateMode = mode === "JUST_CREATOR";
+  const repliesOpen = whispersEnabled && mode !== "DISABLED";
 
-  const handleSubmit = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = useCallback(async (event: React.FormEvent) => {
+    event.preventDefault();
     if (!message.trim()) return;
     setSubmitting(true);
     setError(null);
     try {
-      await apiClient.post(`/api/creators/${encodeURIComponent(creatorId)}/whispers`, {
-        postId: post.id,
-        message: message.trim(),
+      await apiClient.post<ReplyResponse>(`/api/v1/posts/${encodeURIComponent(post.id)}/replies`, {
+        text: message.trim(),
+        visibility: requiredReplyVisibility(mode),
+        anonymousToCreator: privateMode ? anonymous : false,
+        allowPublicAnswer: privateMode ? allowPublicAnswer : false,
+        mediaIds: [],
       });
       setMessage("");
+      setAnonymous(false);
+      setAllowPublicAnswer(false);
       setSent(true);
-      setRefreshKey((k) => k + 1);
-      setTimeout(() => setSent(false), 3000);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to send.");
+      setRefreshKey((value) => value + 1);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "Your reply could not be sent.");
     } finally {
       setSubmitting(false);
     }
-  }, [message, creatorId, post.id]);
+  }, [allowPublicAnswer, anonymous, message, mode, post.id, privateMode]);
 
-  const PREVIEW_LENGTH = 280;
-  const isLong = post.content.length > PREVIEW_LENGTH;
+  const previewLength = 280;
+  const isLong = post.content.length > previewLength;
 
-  return (
-    <article className="card" style={{ overflow: "hidden" }}>
-      <div style={{ padding: "22px 24px 18px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10, gap: 12 }}>
-          <h3 style={{ fontSize: 18, fontWeight: 800, color: "var(--ink)", margin: 0, letterSpacing: "-.03em", lineHeight: 1.2, flex: 1 }}>
-            {post.title}
-          </h3>
-          <span style={{ fontSize: 12, color: "var(--faint)", flexShrink: 0, paddingTop: 3 }}>
-            <TimeDisplay iso={post.publishedAt ?? post.createdAt} />
-          </span>
+  return <article className="card post-with-replies">
+    <div className="post-with-replies-content">
+      <header className="post-with-replies-header">
+        <h3>{post.title}</h3>
+        <TimeDisplay iso={post.publishedAt ?? post.createdAt} />
+      </header>
+      {post.mediaUrl && <div className="post-media">{post.mediaUrl.match(/\.(mp4|webm|mov|avi)(\?|$)/i)
+        ? <video src={post.mediaUrl} controls />
+        : <img src={post.mediaUrl} alt={post.title} className="public-profile-media" />}</div>}
+      <div className="post-copy">{isLong && !expanded ? `${post.content.slice(0, previewLength)}…` : post.content}</div>
+      {isLong && <button type="button" className="text-button" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : "Read more"}</button>}
+      {!privateMode && mode !== "DISABLED" && <ReplyThread postId={post.id} refreshKey={refreshKey} />}
+    </div>
+
+    {repliesOpen && isLoggedIn && <div className="reply-composer">
+      {sent ? <div className="reply-success" role="status">Reply submitted successfully.<button type="button" className="text-button" onClick={() => setSent(false)}>Write another</button></div> : <form onSubmit={handleSubmit}>
+        <div className="privacy-preview" aria-label="Reply privacy details">
+          <strong>{modeLabel}</strong>
+          <dl>
+            <div><dt>Who can see this?</dt><dd>{disclosure.whoCanSee}</dd></div>
+            <div><dt>Will my identity appear?</dt><dd>{disclosure.identityAppears}</dd></div>
+            <div><dt>Can the creator answer publicly?</dt><dd>{disclosure.publicAnswer}</dd></div>
+            <div><dt>Can the creator respond privately?</dt><dd>{disclosure.privateResponse}</dd></div>
+          </dl>
         </div>
+        <label className="field-label" htmlFor={`reply-${post.id}`}>Your reply</label>
+        <textarea id={`reply-${post.id}`} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={`Reply to ${creatorName}…`} className="field-textarea" rows={3} maxLength={5000} />
+        {privateMode && <fieldset className="privacy-consent">
+          <legend>Privacy choices</legend>
+          <label><input type="checkbox" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)} /> Hide my identity from {creatorName}</label>
+          <label><input type="checkbox" checked={allowPublicAnswer} onChange={(event) => setAllowPublicAnswer(event.target.checked)} /> Allow {creatorName} to answer this publicly without showing my identity</label>
+        </fieldset>}
+        {error && <div role="alert" className="inline-error">{error}</div>}
+        <button type="submit" disabled={submitting || !message.trim()} className="btn btn-primary">{submitting ? "Submitting…" : "Submit reply"}</button>
+      </form>}
+    </div>}
 
-        {post.mediaUrl && (
-          <div style={{ marginBottom: 14, borderRadius: "var(--radius-sm)", overflow: "hidden" }}>
-            {post.mediaUrl.match(/\.(mp4|webm|mov|avi)(\?|$)/i) ? (
-              <video src={post.mediaUrl} controls style={{ width: "100%", maxHeight: 320, display: "block", background: "#000" }} />
-            ) : (
-              <img src={post.mediaUrl} alt={post.title} className="public-profile-media" />
-            )}
-          </div>
-        )}
-
-        <div style={{ fontSize: 15, color: "var(--slate)", lineHeight: 1.65, whiteSpace: "pre-wrap" }}>
-          {isLong && !expanded ? `${post.content.slice(0, PREVIEW_LENGTH)}…` : post.content}
-        </div>
-        {isLong && (
-          <button
-            onClick={() => setExpanded((e) => !e)}
-            style={{ background: "none", border: "none", cursor: "pointer", fontSize: 13, color: "var(--purple)", fontWeight: 600, padding: "4px 0 0", marginTop: 4 }}
-          >
-            {expanded ? "Show less" : "Read more"}
-          </button>
-        )}
-
-        {isLoggedIn && <WhisperThread postId={post.id} creatorName={creatorName} refreshKey={refreshKey} />}
-      </div>
-
-      {whispersEnabled && isLoggedIn && (
-        <div style={{ borderTop: "1px solid var(--border)", padding: "14px 24px", background: "var(--canvas)" }}>
-          {sent ? (
-            <div style={{ fontSize: 14, color: "var(--success)", fontWeight: 600, textAlign: "center" as const, padding: "6px 0" }}>
-              ✓ Reply sent
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
-              <div style={{ flex: 1 }}>
-                <fieldset style={{ border: 0, marginBottom: 10 }}>
-                  <legend className="field-label">Audience</legend>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <button type="button" className="btn btn-secondary btn-sm" disabled title="A public reply API is not available">Public · Everyone can see</button>
-                    <button type="button" className="btn btn-primary btn-sm" aria-pressed="true">Just {creatorName} · Only {creatorName} sees it</button>
-                  </div>
-                </fieldset>
-                <textarea
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder={`Reply to ${creatorName}…`}
-                  className="field-textarea"
-                  rows={2}
-                  maxLength={2000}
-                  style={{ resize: "none" as const, fontSize: 14 }}
-                />
-                <div style={{ marginTop: 7, color: "var(--faint)", fontSize: 12 }}>Sent anonymously by default. Public Answer permission is not yet supported by the backend contract.</div>
-                {error && <div style={{ fontSize: 12, color: "var(--danger)", marginTop: 4 }}>{error}</div>}
-              </div>
-              <button
-                type="submit"
-                disabled={submitting || !message.trim()}
-                className="btn btn-primary btn-sm"
-                style={{ alignSelf: "flex-end", flexShrink: 0 }}
-              >
-                {submitting ? "…" : "Reply"}
-              </button>
-            </form>
-          )}
-        </div>
-      )}
-
-      {whispersEnabled && !isLoggedIn && (
-        <div style={{ borderTop: "1px solid var(--border)", padding: "12px 24px", background: "var(--canvas)", fontSize: 13, color: "var(--muted)", textAlign: "center" as const }}>
-          Set an identity to reply to {creatorName}
-        </div>
-      )}
-
-      {!whispersEnabled && (
-        <div style={{ borderTop: "1px solid var(--border)", padding: "10px 24px", background: "var(--canvas)", fontSize: 12, color: "var(--faint)", textAlign: "center" as const }}>
-          {creatorName} is not accepting replies right now.
-        </div>
-      )}
-    </article>
-  );
+    {repliesOpen && !isLoggedIn && <div className="reply-closed">Sign in to reply to {creatorName}.</div>}
+    {!repliesOpen && <div className="reply-closed">Replies are currently closed. Existing replies keep their original visibility.</div>}
+  </article>;
 }
-

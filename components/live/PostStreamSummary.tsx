@@ -31,7 +31,7 @@ export default function PostStreamSummary({ sessionId }: { sessionId: string }) 
     void apiClient.get<LiveSessionResponse[]>("/api/creator/live").then(async (sessions) => {
       const owned = sessions.find((item) => item.id === sessionId);
       if (!owned) { router.replace(`/live/${encodeURIComponent(sessionId)}`); return; }
-      if (active) { setSession(owned); if (owned.savedPostId) setSavedPost({ id: owned.savedPostId, creatorId: owned.creatorId, title: owned.title, content: "", mediaUrl: null, published: true, createdAt: owned.endedAt ?? owned.createdAt, publishedAt: owned.endedAt }); }
+      if (active) { setSession(owned); if (owned.savedPostId) setSavedPost({ id: owned.savedPostId, creatorId: owned.creatorId, title: owned.title, content: "", mediaUrl: null, published: true, createdAt: owned.endedAt ?? owned.createdAt, publishedAt: owned.endedAt, conversationMode: "PUBLIC", audience: "PUBLIC", scheduledAt: null }); }
       const creatorClips = await apiClient.get<ClipResponse[]>(`/api/creators/${encodeURIComponent(owned.creatorId)}/clips`).catch(() => []);
       if (active) setClips(creatorClips.filter((clip) => clip.sourceLiveSessionId === sessionId));
     }).catch((caught) => { if (active) setError(caught instanceof ApiError ? caught.message : "The stream summary could not be loaded."); }).finally(() => { if (active) setLoading(false); });

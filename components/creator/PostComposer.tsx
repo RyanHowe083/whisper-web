@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { PostCreateRequest, PostResponse, UploadMediaResponse } from "@/lib/types/api";
+import { conversationModeOptions, postAudienceOptions } from "@/lib/conversation";
+import type { ConversationMode, PostAudience, PostCreateRequest, PostResponse, UploadMediaResponse } from "@/lib/types/api";
 
 interface PostComposerProps {
   onCreated: (post: PostResponse) => void;
@@ -12,6 +13,8 @@ interface PostComposerProps {
 export default function PostComposer({ onCreated, onCancel }: PostComposerProps) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [conversationMode, setConversationMode] = useState<ConversationMode>("PUBLIC");
+  const [audience, setAudience] = useState<PostAudience>("PUBLIC");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
@@ -24,18 +27,20 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
     const draft = localStorage.getItem("whisper_post_draft");
     if (!draft) return;
     try {
-      const parsed = JSON.parse(draft) as { title?: string; content?: string };
+      const parsed = JSON.parse(draft) as { title?: string; content?: string; conversationMode?: ConversationMode; audience?: PostAudience };
       setTitle(parsed.title ?? "");
       setContent(parsed.content ?? "");
+      setConversationMode(parsed.conversationMode ?? "PUBLIC");
+      setAudience(parsed.audience ?? "PUBLIC");
     } catch {
       localStorage.removeItem("whisper_post_draft");
     }
   }, []);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => localStorage.setItem("whisper_post_draft", JSON.stringify({ title, content })), 300);
+    const timeout = window.setTimeout(() => localStorage.setItem("whisper_post_draft", JSON.stringify({ title, content, conversationMode, audience })), 300);
     return () => window.clearTimeout(timeout);
-  }, [content, title]);
+  }, [audience, content, conversationMode, title]);
 
   useEffect(() => () => { if (mediaPreview) URL.revokeObjectURL(mediaPreview); }, [mediaPreview]);
 
@@ -76,6 +81,8 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
       const created = await apiClient.post<PostResponse>("/api/creator/posts", {
         title: title.trim(),
         content: content.trim(),
+        conversationMode,
+        audience,
       } as PostCreateRequest);
 
       if (mediaFile) {
@@ -137,6 +144,19 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
           <label className="field-label">Content</label>
           <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={5} placeholder="Write something your audience can respond to…" className="field-textarea" maxLength={5000} />
           <div style={{ marginTop: 5, textAlign: "right", color: "var(--faint)", fontSize: 12 }}>{content.length}/5000</div>
+        </div>
+        <div style={{ marginBottom: 18 }}>
+          <label className="field-label" htmlFor="conversation-mode">Conversation</label>
+          <select id="conversation-mode" className="field-input" value={conversationMode} onChange={(event) => setConversationMode(event.target.value as ConversationMode)}>
+            {conversationModeOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
+          </select>
+          <div style={{ marginTop: 6, color: "var(--muted)", fontSize: 12 }}>{conversationModeOptions.find((option) => option.value === conversationMode)?.detail}</div>
+        </div>
+        <div style={{ marginBottom: 18 }}>
+          <label className="field-label" htmlFor="post-audience">Who can view this post?</label>
+          <select id="post-audience" className="field-input" value={audience} onChange={(event) => setAudience(event.target.value as PostAudience)}>
+            {postAudienceOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
+          </select>
         </div>
         <div style={{ marginBottom: 18 }}>
           <div className="field-label" style={{ marginBottom: 8 }}>Media (optional)</div>
