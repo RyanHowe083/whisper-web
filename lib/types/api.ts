@@ -291,6 +291,9 @@ export interface PublicAnswerResponse {
   response: string;
   createdAt: string;
   updatedAt: string | null;
+  helpfulCount: number;
+  notHelpfulCount: number;
+  viewerHelpful: boolean | null;
 }
 
 export interface DirectMessageResponse {

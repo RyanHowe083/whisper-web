@@ -288,6 +288,21 @@ svg { width: 20px; height: 20px; stroke-width: 1.9; flex: 0 0 auto; }
 .feed-controls-loading, .feed-controls-error { min-height: 280px; padding: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--muted); text-align: center; }
 .feed-controls-loading svg { animation: spin 1s linear infinite; }
 .feed-controls-error button { min-height: 38px; padding: 0 16px; border: 1px solid var(--line-bright); border-radius: 11px; background: transparent; color: var(--text); cursor: pointer; }
+.answer-note.answer-disabled { opacity: .78; }
+.answer-note button:disabled { color: var(--quiet); cursor: not-allowed; }
+.public-answer-detail { padding: clamp(24px, 5vw, 50px); }
+.public-answer-detail > blockquote { margin: 22px 0; padding: 20px; border-left: 3px solid #c66ada; background: var(--panel-2); color: #e8c7ed; font-size: clamp(19px, 3vw, 27px); line-height: 1.45; }
+.public-answer-detail > p { font-size: 17px; line-height: 1.75; }
+.public-answer-privacy { margin: 25px 0; padding: 15px; border: 1px solid #403151; border-radius: 13px; display: flex; align-items: center; gap: 10px; color: var(--muted); background: rgba(119,62,148,.08); }
+.public-answer-feedback { margin: 28px 0; padding: 20px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.public-answer-feedback h2 { margin: 0 0 14px; font-size: 17px; }
+.public-answer-feedback > div { display: flex; flex-wrap: wrap; gap: 9px; }
+.public-answer-feedback button { min-height: 42px; padding: 0 15px; border: 1px solid var(--line-bright); border-radius: 12px; background: transparent; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.public-answer-feedback button.selected { border-color: #b55fc8; color: #efa0db; background: rgba(181,95,200,.1); }
+.public-answer-feedback button span { color: var(--quiet); }
+.public-answer-feedback > p { color: #ff9aaa; }
+.public-answer-detail > footer, .public-answer-error > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.public-answer-error { padding: 30px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 790px) {
   .feed-heading .tabs { gap: 14px; }

@@ -33,6 +33,13 @@ test("development account can use scoped feeds, profile dialogs, Top 8, and serv
   await expect(page.getByRole("dialog", { name: "Following" }).getByRole("button", { name: /Kairos avatar Kairos/ })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
 
+  const publicAnswers = await (await page.request.get("/api/stitches")).json() as Array<{ id: string }>;
+  expect(publicAnswers.length).toBeGreaterThan(0);
+  await page.goto(`/public-answers/${publicAnswers[0].id}`);
+  await expect(page.getByText("Was this answer helpful?")).toBeVisible();
+  await page.getByRole("button", { name: /Helpful/ }).click();
+  await expect(page.getByRole("button", { name: /Helpful/ })).toHaveAttribute("aria-pressed", "true");
+
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Sign out" }).first().click();
   await expect(page).toHaveURL(/\/login$/);
