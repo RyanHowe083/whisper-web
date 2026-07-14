@@ -134,6 +134,11 @@ export interface LiveSessionResponse {
   recordingStatus: string | null;
   recordingMediaId: string | null;
   savedPostId: string | null;
+  processingProgress: number;
+  playbackUrl: string | null;
+  recordingError: string | null;
+  recordingEnabled: boolean;
+  recordingDurationSeconds: number | null;
 }
 
 export interface LiveWhisperResponse {
@@ -156,6 +161,9 @@ export interface ClipResponse {
   thumbnailUrl: string | null;
   createdAt: string;
   publishedAt: string | null;
+  startTimeSeconds: number | null;
+  endTimeSeconds: number | null;
+  durationSeconds: number | null;
 }
 
 export interface ClipperAssignmentResponse {

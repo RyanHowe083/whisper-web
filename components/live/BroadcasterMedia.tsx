@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Client } from "@stomp/stompjs";
 import { Camera, CameraOff, Mic, MicOff, MonitorUp, RefreshCw, Settings, SwitchCamera } from "lucide-react";
 import AvatarDisplay from "@/components/AvatarDisplay";
@@ -25,6 +25,18 @@ interface Props {
   preferences: LiveDevicePreferences;
   onHealthChange: (health: ConnectionHealth) => void;
   onEvent: (message: string) => void;
+  recordingEnabled: boolean;
+}
+
+export interface RecordedLiveMedia {
+  blob: Blob;
+  durationSeconds: number;
+  mimeType: string;
+}
+
+export interface BroadcasterMediaHandle {
+  stopAndGetRecording: () => Promise<RecordedLiveMedia | null>;
+  stopBroadcast: () => void;
 }
 
 function websocketUrl() {
@@ -32,11 +44,17 @@ function websocketUrl() {
   return `${protocol}//${window.location.host}/ws-native`;
 }
 
-export default function BroadcasterMedia({ sessionId, creatorId, creatorName, avatarUrl, preferences, onHealthChange, onEvent }: Props) {
+const BroadcasterMedia = forwardRef<BroadcasterMediaHandle, Props>(function BroadcasterMedia(
+  { sessionId, creatorId, creatorName, avatarUrl, preferences, onHealthChange, onEvent, recordingEnabled },
+  ref,
+) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const stompRef = useRef<Client | null>(null);
   const peersRef = useRef(new Map<string, RTCPeerConnection>());
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordingChunksRef = useRef<Blob[]>([]);
+  const recordingStartedAtRef = useRef(0);
   const [cameraOn, setCameraOn] = useState(preferences.cameraEnabled);
   const [microphoneOn, setMicrophoneOn] = useState(preferences.microphoneEnabled);
   const [screenSharing, setScreenSharing] = useState(false);
@@ -52,6 +70,52 @@ export default function BroadcasterMedia({ sessionId, creatorId, creatorName, av
   const publish = useCallback((message: SignalingMessage) => {
     stompRef.current?.publish({ destination: `/app/live/${sessionId}/signal`, body: JSON.stringify(message) });
   }, [sessionId]);
+
+  const startRecorder = useCallback((stream: MediaStream) => {
+    if (!recordingEnabled) return;
+    if (typeof MediaRecorder === "undefined") {
+      throw new Error("This browser cannot record a live stream.");
+    }
+    const mimeType = ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"]
+      .find((candidate) => MediaRecorder.isTypeSupported(candidate));
+    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    recordingChunksRef.current = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) recordingChunksRef.current.push(event.data);
+    };
+    recorder.start(1000);
+    recorderRef.current = recorder;
+    recordingStartedAtRef.current = performance.now();
+    onEvent("Protected recording started");
+  }, [onEvent, recordingEnabled]);
+
+  const stopAndGetRecording = useCallback(async (): Promise<RecordedLiveMedia | null> => {
+    if (!recordingEnabled) return null;
+    const recorder = recorderRef.current;
+    if (!recorder || recorder.state === "inactive") {
+      throw new Error("The browser recording is unavailable.");
+    }
+    return new Promise<RecordedLiveMedia>((resolve, reject) => {
+      const failed = () => reject(new Error("The browser could not finalize the recording."));
+      recorder.addEventListener("error", failed, { once: true });
+      recorder.addEventListener("stop", () => {
+        recorder.removeEventListener("error", failed);
+        const mimeType = recorder.mimeType.split(";")[0] || "video/webm";
+        const blob = new Blob(recordingChunksRef.current, { type: mimeType });
+        if (blob.size === 0) {
+          reject(new Error("The finalized recording was empty."));
+          return;
+        }
+        resolve({
+          blob,
+          mimeType,
+          durationSeconds: Math.max(1, Math.round((performance.now() - recordingStartedAtRef.current) / 1000)),
+        });
+      }, { once: true });
+      recorder.requestData();
+      recorder.stop();
+    });
+  }, [recordingEnabled]);
 
   const connectViewer = useCallback((viewerId: string, stream: MediaStream) => {
     peersRef.current.get(viewerId)?.close();
@@ -72,6 +136,8 @@ export default function BroadcasterMedia({ sessionId, creatorId, creatorName, av
   }, [creatorId, onHealthChange, publish, sessionId]);
 
   const stop = useCallback(() => {
+    if (recorderRef.current?.state !== "inactive") recorderRef.current?.stop();
+    recorderRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     peersRef.current.forEach((peer) => peer.close());
@@ -80,6 +146,8 @@ export default function BroadcasterMedia({ sessionId, creatorId, creatorName, av
     stompRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
   }, []);
+
+  useImperativeHandle(ref, () => ({ stopAndGetRecording, stopBroadcast: stop }), [stop, stopAndGetRecording]);
 
   const start = useCallback(async () => {
     stop();
@@ -95,6 +163,7 @@ export default function BroadcasterMedia({ sessionId, creatorId, creatorName, av
       stream.getVideoTracks().forEach((track) => { track.enabled = preferences.cameraEnabled; setVideoSettings(track.getSettings()); });
       stream.getAudioTracks().forEach((track) => { track.enabled = preferences.microphoneEnabled; });
       if (videoRef.current) videoRef.current.srcObject = stream;
+      startRecorder(stream);
       const devices = await navigator.mediaDevices.enumerateDevices();
       setCameras(devices.filter((device) => device.kind === "videoinput"));
       setMicrophones(devices.filter((device) => device.kind === "audioinput"));
@@ -128,7 +197,7 @@ export default function BroadcasterMedia({ sessionId, creatorId, creatorName, av
     } finally {
       setStarting(false);
     }
-  }, [connectViewer, creatorId, onEvent, onHealthChange, preferences.cameraEnabled, preferences.cameraId, preferences.microphoneEnabled, preferences.microphoneId, publish, sessionId, stop]);
+  }, [connectViewer, creatorId, onEvent, onHealthChange, preferences.cameraEnabled, preferences.cameraId, preferences.microphoneEnabled, preferences.microphoneId, publish, sessionId, startRecorder, stop]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void start(), 0);
@@ -238,4 +307,8 @@ export default function BroadcasterMedia({ sessionId, creatorId, creatorName, av
       <dl className="media-metrics" hidden><dt>Resolution</dt><dd>{videoSettings.width && videoSettings.height ? `${videoSettings.width} × ${videoSettings.height}` : "Unavailable"}</dd></dl>
     </section>
   );
-}
+});
+
+BroadcasterMedia.displayName = "BroadcasterMedia";
+
+export default BroadcasterMedia;

@@ -32,9 +32,14 @@ test("development account can use scoped feeds, profile dialogs, Top 8, and serv
   await expect(topEightDialog).toBeVisible();
   await expect(topEightDialog.getByText("Selected supporters")).toBeVisible();
   const selectedRows = topEightDialog.locator(".top-eight-edit-row");
+  let candidate = topEightDialog.locator(".top-eight-candidates > button:not([disabled])").first();
+  if (await candidate.count() === 0) {
+    await selectedRows.last().getByRole("button", { name: /Remove/ }).click();
+    candidate = topEightDialog.locator(".top-eight-candidates > button:not([disabled])").first();
+  }
   const selectedCount = await selectedRows.count();
-  const candidate = topEightDialog.locator(".top-eight-candidates > button").first();
   await expect(candidate).toBeVisible();
+  await expect(candidate).toBeEnabled();
   await candidate.click();
   await expect(selectedRows).toHaveCount(selectedCount + 1);
   const firstName = await selectedRows.first().locator("strong").innerText();

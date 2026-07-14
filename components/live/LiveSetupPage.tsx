@@ -43,8 +43,9 @@ export default function LiveSetupPage() {
   const startPreview = useCallback(async () => {
     stopPreview();
     setError("");
-    if (!navigator.mediaDevices?.getUserMedia) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setPermission("unavailable");
+      setError(typeof MediaRecorder === "undefined" ? "This browser cannot create a persistent live recording." : "Camera and microphone access is unavailable in this browser.");
       return;
     }
     try {
@@ -87,6 +88,7 @@ export default function LiveSetupPage() {
         title: title.trim(),
         description: description.trim() || null,
         externalStreamUrl: null,
+        recordingEnabled: true,
       });
       const preferences: LiveDevicePreferences = { cameraId, microphoneId, cameraEnabled, microphoneEnabled };
       sessionStorage.setItem(livePreferencesKey(session.id), JSON.stringify(preferences));
@@ -128,7 +130,7 @@ export default function LiveSetupPage() {
             <label className="device-row"><span><Mic /><strong>Microphone</strong></span><button type="button" className={`media-toggle ${microphoneEnabled ? "active" : ""}`} onClick={() => setMicrophoneEnabled((value) => !value)} aria-pressed={microphoneEnabled}>{microphoneEnabled ? "On" : "Off"}</button></label>
             <select className="field-input" value={microphoneId} onChange={(event) => setMicrophoneId(event.target.value)} disabled={!microphoneEnabled || microphones.length === 0} aria-label="Microphone">{microphones.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Microphone ${index + 1}`}</option>)}</select>
           </fieldset>
-          <div className="live-privacy-note"><ShieldCheck /><span><strong>Creator-only replies are enabled</strong><small>Messages sent during the stream remain private unless the sender explicitly allows a Public Answer.</small></span></div>
+          <div className="live-privacy-note"><ShieldCheck /><span><strong>This stream will be recorded</strong><small>The recording is stored privately until you save it as a post or publish a clip. Live replies remain creator-only unless the sender explicitly allows a Public Answer.</small></span></div>
           {error && <div className="live-form-error" role="alert">{error}</div>}
           <button className="btn btn-primary live-submit" type="submit" disabled={!canSubmit}>{submitting ? <><RefreshCw className="spin" /> Creating session</> : <><Radio /> Enter live studio</>}</button>
         </section>

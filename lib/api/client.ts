@@ -93,5 +93,41 @@ export const apiClient = {
     }
     return response.json();
   },
+
+  uploadForm<T>(
+    path: string,
+    file: File,
+    fields: Record<string, string>,
+    headers: Record<string, string>,
+    onProgress?: (percent: number) => void,
+  ): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const form = new FormData();
+      form.append("file", file);
+      Object.entries(fields).forEach(([key, value]) => form.append(key, value));
+      const request = new XMLHttpRequest();
+      request.open("POST", path);
+      request.withCredentials = true;
+      Object.entries({ ...getAuthHeaders(), ...headers }).forEach(([key, value]) => request.setRequestHeader(key, value));
+      request.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress?.(Math.round(event.loaded / event.total * 100));
+      };
+      request.onerror = () => reject(new ApiError(0, "NETWORK_ERROR", "The upload could not reach Whisper."));
+      request.onload = () => {
+        let body: Record<string, unknown> = {};
+        try { body = request.responseText ? JSON.parse(request.responseText) as Record<string, unknown> : {}; } catch { body = {}; }
+        if (request.status < 200 || request.status >= 300) {
+          reject(new ApiError(
+            request.status,
+            typeof body.code === "string" ? body.code : "UNKNOWN",
+            typeof body.message === "string" ? body.message : request.statusText,
+          ));
+          return;
+        }
+        resolve(body as T);
+      };
+      request.send(form);
+    });
+  },
 };
 
