@@ -21,7 +21,7 @@ export function requiredReplyVisibility(mode: ConversationMode): "PUBLIC" | "CRE
   return mode === "JUST_CREATOR" ? "CREATOR_ONLY" : "PUBLIC";
 }
 
-export function conversationDisclosure(mode: ConversationMode, creatorName: string) {
+export function conversationDisclosure(mode: ConversationMode, creatorName: string, audience: PostAudience = "PUBLIC") {
   if (mode === "JUST_CREATOR") {
     return {
       whoCanSee: `Only you, ${creatorName}, and authorized moderators`,
@@ -47,7 +47,7 @@ export function conversationDisclosure(mode: ConversationMode, creatorName: stri
     };
   }
   return {
-    whoCanSee: mode === "FOLLOWERS_ONLY" ? "Current followers" : mode === "TOP_8_ONLY" ? "Current Top 8 members" : mode === "SUPPORTERS_ONLY" ? "Active supporters" : "Everyone",
+    whoCanSee: mode === "FOLLOWERS_ONLY" || audience === "FOLLOWERS" ? "Current followers" : mode === "TOP_8_ONLY" || audience === "TOP_8" ? "Current Top 8 members" : mode === "SUPPORTERS_ONLY" || audience === "SUPPORTERS" ? "Active supporters" : "Everyone",
     identityAppears: "Your profile identity appears with the reply",
     publicAnswer: "This reply is already visible to the post audience",
     privateResponse: "The creator may respond through available private channels",

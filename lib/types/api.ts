@@ -209,14 +209,33 @@ export interface FeedItemResponse {
   mediaPreviewUrl: string | null;
   createdAt: string;
   rankReasonLabel: string | null;
+  rankReasonCode: "YOUR_POST" | "FOLLOW_CREATOR" | "FOLLOW_TOPIC" | "SIMILAR_LIKES" | "CREATOR_DISCOVERY" | null;
   actionLabel: string | null;
   destinationUrl: string | null;
   promoted: boolean;
+  conversationMode: ConversationMode | null;
+  audience: PostAudience | null;
 }
 
 export interface FeedPageResponse {
   items: FeedItemResponse[];
   nextCursor: string | null;
+}
+
+export type FeedScope = "for-you" | "following" | "topics";
+
+export interface FeedPreferencesResponse {
+  chronological: boolean;
+  quietMode: boolean;
+}
+
+export interface TopicResponse {
+  id: string;
+  slug: string;
+  name: string;
+  followed: boolean;
+  muted: boolean;
+  followerCount: number;
 }
 
 export interface ProfileListUserResponse {

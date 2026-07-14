@@ -15,4 +15,8 @@ describe("conversation privacy", () => {
   it("makes curated review visibility explicit", () => {
     expect(conversationDisclosure("CREATOR_CURATED", "Maya").whoCanSee).toContain("until approved");
   });
+
+  it("uses the persisted post audience in disclosure text", () => {
+    expect(conversationDisclosure("PUBLIC", "Maya", "FOLLOWERS").whoCanSee).toBe("Current followers");
+  });
 });

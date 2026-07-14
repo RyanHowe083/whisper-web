@@ -13,9 +13,17 @@ test("development account can use scoped feeds, profile dialogs, Top 8, and serv
 
   await page.getByRole("button", { name: "Home" }).first().click();
   await page.getByRole("tab", { name: "Following" }).click();
-  await expect(page.getByText("A persisted post for testing Following and For You feeds.")).toBeVisible();
+  await expect(page.getByText("You follow this creator").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Topics" }).click();
+  await expect(page.getByText("You follow this topic").first()).toBeVisible();
   await page.getByRole("tab", { name: "For You" }).click();
-  await expect(page.getByText("A persisted recommendation from an unfollowed creator.")).toBeVisible();
+  await page.getByRole("button", { name: "Why am I seeing this?" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Recommendation details" })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Feed controls" }).click();
+  await expect(page.getByRole("dialog", { name: "Feed controls" })).toBeVisible();
+  await expect(page.getByText("Topic tuning")).toBeVisible();
+  await page.getByRole("button", { name: "Close feed controls" }).click();
 
   await page.getByRole("button", { name: "Profile" }).first().click();
   await expect(page.getByRole("heading", { name: "Top 8" })).toBeVisible();
