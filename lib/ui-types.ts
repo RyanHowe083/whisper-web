@@ -1,6 +1,6 @@
 export type View = "home" | "explore" | "clips" | "inbox" | "profile";
 
-export type InboxTab = "activity" | "messages" | "private" | "system";
+export type InboxTab = "activity" | "responses" | "messages" | "private" | "system";
 
 export type Modal =
   | "create"

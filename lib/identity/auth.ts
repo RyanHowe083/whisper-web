@@ -42,11 +42,6 @@ export function clearAuthState(): void {
   localStorage.removeItem(ROLE_KEY);
 }
 
-export function isCreator(): boolean {
-  const { role } = getAuthState();
-  return role === "CREATOR";
-}
-
 export async function logout(): Promise<void> {
   try {
     await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });

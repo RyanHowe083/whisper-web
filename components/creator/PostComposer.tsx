@@ -47,17 +47,26 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
 
   const canSubmit = title.trim().length > 0 && content.trim().length > 0 && !submitting && !uploading;
 
+  const resetComposer = () => {
+    setTitle("");
+    setContent("");
+    setCreatedWithoutMedia(null);
+    localStorage.removeItem("whisper_post_draft");
+    removeMedia();
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const isVideo = file.type.startsWith("video/");
-    const isImage = file.type.startsWith("image/");
+    const isVideo = file.type === "video/mp4" || file.type === "video/webm";
+    const isImage = ["image/jpeg", "image/png", "image/gif", "image/webp"].includes(file.type);
     if (!isVideo && !isImage) {
       setError("Only image or video files are accepted.");
       return;
     }
-    if (file.size > 50 * 1024 * 1024) {
-      setError("Media must be 50 MB or smaller.");
+    const limit = isVideo ? 50 : 10;
+    if (file.size > limit * 1024 * 1024) {
+      setError(`${isVideo ? "Video" : "Images"} must be ${limit} MB or smaller.`);
       return;
     }
     if (mediaPreview) URL.revokeObjectURL(mediaPreview);
@@ -97,23 +106,16 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
           created.mediaUrl = uploaded.publicUrl;
         } catch (uploadError) {
           setCreatedWithoutMedia(created);
-          setError(uploadError instanceof ApiError ? `Post published, but media upload failed: ${uploadError.message}` : "Post published, but media upload failed. You can retry by editing the post.");
-          setTitle("");
-          setContent("");
-          removeMedia();
-          localStorage.removeItem("whisper_post_draft");
+          setError(uploadError instanceof ApiError ? `Your draft is safe, but the media upload failed: ${uploadError.message}` : "Your draft is safe, but the media upload failed.");
           onCreated(created);
           return;
         } finally {
           setUploading(false);
         }
       }
-
-      setTitle("");
-      setContent("");
-      localStorage.removeItem("whisper_post_draft");
-      removeMedia();
-      onCreated(created);
+      const published = await apiClient.patch<PostResponse>(`/api/creator/posts/${created.id}/publish`);
+      resetComposer();
+      onCreated(published);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to create post.");
     } finally {
@@ -122,11 +124,28 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
   };
 
   const handleCancel = () => {
+    setCreatedWithoutMedia(null);
     setTitle("");
     setContent("");
     setError(null);
     removeMedia();
     if (onCancel) onCancel();
+  };
+
+  const retryMediaUpload = async () => {
+    if (!createdWithoutMedia || !mediaFile) return;
+    setUploading(true);
+    setError(null);
+    try {
+      await apiClient.upload<UploadMediaResponse>(`/api/creator/posts/${createdWithoutMedia.id}/media`, mediaFile, "file");
+      const published = await apiClient.patch<PostResponse>(`/api/creator/posts/${createdWithoutMedia.id}/publish`);
+      resetComposer();
+      onCreated(published);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Media could not be uploaded. Your post is still a draft.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -136,7 +155,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
         <button onClick={handleCancel} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: "var(--muted)", lineHeight: 1, padding: "0 4px" }}>×</button>
       </div>
       <div style={{ padding: "18px 20px" }}>
-        {error && <div role="alert" style={{ marginBottom: 14, padding: "10px 14px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--danger)" }}>{error}{createdWithoutMedia && <div style={{ marginTop: 5, color: "var(--muted)" }}>Published post ID: {createdWithoutMedia.id}</div>}</div>}
+        {error && <div role="alert" style={{ marginBottom: 14, padding: "10px 14px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--danger)" }}>{error}{createdWithoutMedia && <button className="btn btn-secondary btn-sm" style={{ marginTop: 10 }} type="button" disabled={uploading || !mediaFile} onClick={() => void retryMediaUpload()}>Retry media and publish</button>}</div>}
         <div style={{ marginBottom: 14 }}>
           <label className="field-label">Title</label>
           <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's this post about?" className="field-input" maxLength={200} />
@@ -180,7 +199,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
               </span>
               <input
                 type="file"
-                accept="image/*,video/*"
+                accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"
                 onChange={handleFileChange}
                 style={{
                   position: "absolute",
@@ -196,7 +215,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
           )}
         </div>
         <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={handleSubmit} disabled={!canSubmit} className="btn btn-primary" style={{ flex: 1 }}>
+          <button onClick={handleSubmit} disabled={!canSubmit || Boolean(createdWithoutMedia)} className="btn btn-primary" style={{ flex: 1 }}>
             {uploading ? "Uploading…" : submitting ? "Publishing…" : "Publish Post"}
           </button>
           <button onClick={handleCancel} className="btn btn-ghost" type="button">Cancel</button>

@@ -20,7 +20,7 @@ export default function SignalInboxFilters({ value, posts, postsError, onApply, 
   const update = <K extends keyof FilterValues>(key: K, next: FilterValues[K]) => setDraft((current) => ({ ...current, [key]: next }));
 
   return (
-    <section className="signal-filters card" aria-label="Signal Inbox filters">
+    <section className="signal-filters card" aria-label="Reply theme filters">
       <div className="signal-search-row">
         <label><span>Search Replies</span><input value={draft.search} onChange={(event) => update("search", event.target.value)} placeholder="Search real Reply text" /></label>
         <label><span>Sort</span><select value={draft.sort} onChange={(event) => update("sort", event.target.value as FilterValues["sort"])}><option value="VOLUME">Volume</option><option value="RECENCY">Recency</option><option value="URGENCY">Urgency</option><option value="UNANSWERED">Unanswered</option></select></label>

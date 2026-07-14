@@ -1,28 +1,7 @@
 import { apiClient } from "@/lib/api/client";
 import type { CreatorProfileResponse, UploadMediaResponse } from "@/lib/types/api";
 
-type ReplyPermission = "EVERYONE" | "FOLLOWERS" | "FOLLOWING" | "NO_ONE";
-type ReplyBehavior = "PRIVATE" | "PUBLIC_AFTER_APPROVAL";
-type SenderAttribution = "NEVER" | "WITH_PERMISSION" | "ALWAYS";
-
-interface ProfilePreferences {
-  replyPermission: ReplyPermission;
-  defaultReplyBehavior: ReplyBehavior;
-  showPublicAnswersOnProfile: boolean;
-  showPublicAnswersInFeed: boolean;
-  senderAttribution: SenderAttribution;
-  privateAccount: boolean;
-  hideFollowerList: boolean;
-  hideFollowingList: boolean;
-  autoplayVideos: boolean;
-  mutedAutoplay: boolean;
-  reduceMotion: boolean;
-  saveLiveStreams: boolean;
-  saveStreamAsPost: boolean;
-  createClipsFromReplay: boolean;
-}
-
-export interface ProfileSettingsDraft extends ProfilePreferences {
+export interface ProfileSettingsDraft {
   displayName: string;
   username: string;
   tagline: string;
@@ -33,37 +12,8 @@ export interface ProfileSettingsDraft extends ProfilePreferences {
   allowReplies: boolean;
 }
 
-const storageKey = "whisper_profile_preferences_v1";
-
-const defaultPreferences: ProfilePreferences = {
-  replyPermission: "EVERYONE",
-  defaultReplyBehavior: "PRIVATE",
-  showPublicAnswersOnProfile: true,
-  showPublicAnswersInFeed: true,
-  senderAttribution: "NEVER",
-  privateAccount: false,
-  hideFollowerList: false,
-  hideFollowingList: false,
-  autoplayVideos: true,
-  mutedAutoplay: true,
-  reduceMotion: false,
-  saveLiveStreams: true,
-  saveStreamAsPost: false,
-  createClipsFromReplay: true,
-};
-
-function loadPreferences(): ProfilePreferences {
-  if (typeof window === "undefined") return defaultPreferences;
-  try {
-    return { ...defaultPreferences, ...JSON.parse(localStorage.getItem(storageKey) ?? "{}") as Partial<ProfilePreferences> };
-  } catch {
-    return defaultPreferences;
-  }
-}
-
 export async function loadProfileSettings(): Promise<{ profile: CreatorProfileResponse; draft: ProfileSettingsDraft }> {
   const profile = await apiClient.get<CreatorProfileResponse>("/api/creator/profile");
-  const preferences = loadPreferences();
   return {
     profile,
     draft: {
@@ -75,7 +25,6 @@ export async function loadProfileSettings(): Promise<{ profile: CreatorProfileRe
       avatarUrl: profile.avatarUrl ?? "",
       coverImageUrl: profile.coverImageUrl ?? "",
       allowReplies: profile.whispersEnabled,
-      ...preferences,
     },
   };
 }
@@ -94,23 +43,6 @@ export async function saveProfileSettings(draft: ProfileSettingsDraft, avatarFil
     coverImageUrl,
     whispersEnabled: draft.allowReplies,
   });
-  const preferences: ProfilePreferences = {
-    replyPermission: draft.replyPermission,
-    defaultReplyBehavior: draft.defaultReplyBehavior,
-    showPublicAnswersOnProfile: draft.showPublicAnswersOnProfile,
-    showPublicAnswersInFeed: draft.showPublicAnswersInFeed,
-    senderAttribution: draft.senderAttribution,
-    privateAccount: draft.privateAccount,
-    hideFollowerList: draft.hideFollowerList,
-    hideFollowingList: draft.hideFollowingList,
-    autoplayVideos: draft.autoplayVideos,
-    mutedAutoplay: draft.mutedAutoplay,
-    reduceMotion: draft.reduceMotion,
-    saveLiveStreams: draft.saveLiveStreams,
-    saveStreamAsPost: draft.saveStreamAsPost,
-    createClipsFromReplay: draft.createClipsFromReplay,
-  };
-  localStorage.setItem(storageKey, JSON.stringify(preferences));
   return profile;
 }
 

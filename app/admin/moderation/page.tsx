@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, ApiError } from "@/lib/api/client";
 import type { ModerationFlagItem } from "@/lib/types/api";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
@@ -33,7 +33,8 @@ export default function AdminModerationPage() {
     try {
       await apiClient.post(`/api/admin/moderation/${flagId}/resolve`, { resolution });
       setFlags((prev) => prev.filter((f) => f.id !== flagId));
-    } catch {
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "The moderation action could not be saved");
     } finally {
       setResolving(null);
     }

@@ -68,7 +68,7 @@ test("development account can use scoped feeds, profile dialogs, Top 8, and serv
   await expect(page.getByRole("button", { name: /Helpful/ })).toHaveAttribute("aria-pressed", "true");
 
   await page.goto("/creator/inbox");
-  await expect(page.getByRole("heading", { name: "Signal Inbox" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reply themes" })).toBeVisible();
   await expect(page.locator(".signal-cluster").first()).toBeVisible();
   await page.getByLabel("Search Replies").fill("practical next step");
   await page.getByRole("button", { name: "Apply filters" }).click();

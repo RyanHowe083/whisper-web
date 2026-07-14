@@ -103,6 +103,23 @@ export interface PostCreateRequest {
   audience: PostAudience;
 }
 
+export interface MyReplyResponse {
+  whisperId: string;
+  creatorId: string;
+  creatorDisplayName: string | null;
+  creatorAvatarUrl: string | null;
+  postId: string;
+  status: string;
+  message: string;
+  createdAt: string;
+  creatorReaction: string | null;
+  reactedAt: string | null;
+  replyMessage: string | null;
+  repliedAt: string | null;
+  stitchId: string | null;
+  stitchedAt: string | null;
+}
+
 export interface AuthResponse {
   token: string;
   userId: string;
@@ -192,14 +209,6 @@ export interface ClipResponse {
   startTimeSeconds: number | null;
   endTimeSeconds: number | null;
   durationSeconds: number | null;
-}
-
-export interface ClipperAssignmentResponse {
-  creatorId: string;
-  creatorDisplayName: string | null;
-  creatorAvatarUrl: string | null;
-  role: string;
-  active: boolean;
 }
 
 export interface UploadMediaResponse {
@@ -370,21 +379,6 @@ export interface PublicAnswerResponse {
   notHelpfulCount: number;
   viewerHelpful: boolean | null;
   similarReplyCount: number;
-}
-
-export interface SignalScoreEventResponse {
-  activity: string;
-  points: number;
-  included: boolean;
-  exclusionReason: string | null;
-  occurredAt: string;
-}
-
-export interface SignalScoreExplanationResponse {
-  creatorId: string;
-  rollingScore90d: number;
-  calculation: string;
-  events: SignalScoreEventResponse[];
 }
 
 export type SignalCategory = "QUESTIONS" | "STORIES" | "ADVICE_REQUESTS" | "CRITICISM" | "REPEATED_THEMES" | "POTENTIALLY_HARMFUL" | "OTHER";

@@ -1,8 +1,8 @@
 "use client";
 
-import { Bell, LogOut, ShieldAlert, Trash2 } from "lucide-react";
+import { LogOut, Trash2 } from "lucide-react";
 import ProfileMediaControl from "@/components/settings/ProfileMediaControl";
-import { ChoiceSetting, SettingsCard, ToggleSetting } from "@/components/settings/SettingsControls";
+import { SettingsCard, ToggleSetting } from "@/components/settings/SettingsControls";
 import type { ProfileSettingsDraft } from "@/lib/profile/settings-adapter";
 
 type Update = <K extends keyof ProfileSettingsDraft>(key: K, value: ProfileSettingsDraft[K]) => void;
@@ -12,25 +12,13 @@ export function ProfileIdentitySection({ draft, avatarPreview, coverPreview, upd
 }
 
 export function ReplySettingsSection({ draft, update }: { draft: ProfileSettingsDraft; update: Update }) {
-  return <SettingsCard title="Reply settings" description="Choose who can respond and how new responses begin."><ToggleSetting label="Allow Replies" description="Let people respond to your posts." checked={draft.allowReplies} onChange={(value) => update("allowReplies", value)} /><ChoiceSetting label="Reply permissions" value={draft.replyPermission} onChange={(value) => update("replyPermission", value)} options={[{ value: "EVERYONE", label: "Everyone" }, { value: "FOLLOWERS", label: "Followers only" }, { value: "FOLLOWING", label: "People I follow" }, { value: "NO_ONE", label: "No one" }]} /><ChoiceSetting label="Default reply behavior" description="This is the starting visibility for new Replies." value={draft.defaultReplyBehavior} onChange={(value) => update("defaultReplyBehavior", value)} options={[{ value: "PRIVATE", label: "Private to creator" }, { value: "PUBLIC_AFTER_APPROVAL", label: "Public after approval" }]} /></SettingsCard>;
-}
-
-export function PublicAnswerSettingsSection({ draft, update }: { draft: ProfileSettingsDraft; update: Update }) {
-  return <SettingsCard title="Public Answer settings" description="Control where approved Public Answers can appear."><ToggleSetting label="Show Public Answers on profile" description="Include Public Answers alongside your profile content." checked={draft.showPublicAnswersOnProfile} onChange={(value) => update("showPublicAnswersOnProfile", value)} /><ToggleSetting label="Show Public Answers in feed" description="Allow Public Answers to appear in eligible feeds." checked={draft.showPublicAnswersInFeed} onChange={(value) => update("showPublicAnswersInFeed", value)} /><ChoiceSetting label="Allow sender attribution" value={draft.senderAttribution} onChange={(value) => update("senderAttribution", value)} options={[{ value: "NEVER", label: "Never" }, { value: "WITH_PERMISSION", label: "With permission" }, { value: "ALWAYS", label: "Always" }]} /></SettingsCard>;
-}
-
-export function PrivacySettingsSection({ draft, update }: { draft: ProfileSettingsDraft; update: Update }) {
-  return <SettingsCard title="Privacy" description="Manage profile visibility and social graph access."><ToggleSetting label="Private account" description="Approve people before they can view protected profile content." checked={draft.privateAccount} onChange={(value) => update("privateAccount", value)} /><ToggleSetting label="Hide follower list" description="Keep the people who follow you from being browsed." checked={draft.hideFollowerList} onChange={(value) => update("hideFollowerList", value)} /><ToggleSetting label="Hide following list" description="Keep the people you follow from being browsed." checked={draft.hideFollowingList} onChange={(value) => update("hideFollowingList", value)} /></SettingsCard>;
-}
-
-export function PlaybackSettingsSection({ draft, update }: { draft: ProfileSettingsDraft; update: Update }) {
-  return <SettingsCard title="Playback, Live & Clips" description="Set playback comfort and defaults for saved live media."><ToggleSetting label="Autoplay videos" description="Start visible videos automatically." checked={draft.autoplayVideos} onChange={(value) => update("autoplayVideos", value)} /><ToggleSetting label="Muted autoplay" description="Keep autoplaying videos muted until you choose sound." checked={draft.mutedAutoplay} onChange={(value) => update("mutedAutoplay", value)} /><ToggleSetting label="Reduce motion" description="Minimize animated transitions and movement." checked={draft.reduceMotion} onChange={(value) => update("reduceMotion", value)} /><ToggleSetting label="Save live streams automatically" description="Keep a replay after a live session ends." checked={draft.saveLiveStreams} onChange={(value) => update("saveLiveStreams", value)} /><ToggleSetting label="Save stream as post by default" description="Prepare a playable post after the replay is ready." checked={draft.saveStreamAsPost} onChange={(value) => update("saveStreamAsPost", value)} /><ToggleSetting label="Create clips from live replay" description="Allow clip creation from saved replays." checked={draft.createClipsFromReplay} onChange={(value) => update("createClipsFromReplay", value)} /></SettingsCard>;
+  return <SettingsCard title="Replies" description="Control whether people can respond to your posts."><ToggleSetting label="Allow Replies" description="When this is off, every new Reply path is closed. Existing Replies stay available." checked={draft.allowReplies} onChange={(value) => update("allowReplies", value)} /></SettingsCard>;
 }
 
 export function AccountSettingsSection({ signingOut, onSignOut }: { signingOut: boolean; onSignOut: () => void }) {
-  return <SettingsCard title="Account" description="Account access and notifications."><div className="settings-placeholder"><span><strong>Email and account info</strong><small>Account details will be available here when account management is connected.</small></span><button className="btn btn-secondary btn-sm" type="button" disabled>Manage</button></div><div className="settings-placeholder"><Bell /><span><strong>Notification preferences</strong><small>Fine-grained notification controls are not available yet.</small></span><button className="btn btn-secondary btn-sm" type="button" disabled>Manage</button></div><button className="btn btn-secondary settings-signout" type="button" disabled={signingOut} onClick={onSignOut}><LogOut />{signingOut ? "Signing out…" : "Sign out"}</button></SettingsCard>;
+  return <SettingsCard title="Account" description="Manage your current session."><button className="btn btn-secondary settings-signout" type="button" disabled={signingOut} onClick={onSignOut}><LogOut />{signingOut ? "Signing out…" : "Sign out"}</button></SettingsCard>;
 }
 
 export function DangerZoneSection({ onClear }: { onClear: () => void }) {
-  return <SettingsCard title="Danger zone" description="These actions can remove access or local data." tone="danger"><div className="danger-action"><span><strong>Deactivate account</strong><small>Temporarily hide your account and profile.</small></span><button className="btn btn-danger btn-sm" type="button" disabled>Deactivate</button></div><div className="danger-action"><ShieldAlert /><span><strong>Delete account</strong><small>Permanently remove the account and its content.</small></span><button className="btn btn-danger btn-sm" type="button" disabled>Delete</button></div><div className="danger-action"><Trash2 /><span><strong>Clear local demo data</strong><small>Remove saved drafts, local preferences, and development identity from this browser.</small></span><button className="btn btn-danger btn-sm" type="button" onClick={onClear}>Clear data</button></div></SettingsCard>;
+  return <SettingsCard title="Local development data" description="This only affects this browser." tone="danger"><div className="danger-action"><Trash2 /><span><strong>Clear local demo data</strong><small>Remove development identity and locally cached demo state from this browser.</small></span><button className="btn btn-danger btn-sm" type="button" onClick={onClear}>Clear data</button></div></SettingsCard>;
 }

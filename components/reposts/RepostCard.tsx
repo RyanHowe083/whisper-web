@@ -3,7 +3,7 @@ import Link from "next/link";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import MediaRenderer from "@/components/media/MediaRenderer";
 import RepostAttribution from "@/components/reposts/RepostAttribution";
-import { getMediaType, isRenderableMedia } from "@/lib/media";
+import { getMediaType } from "@/lib/media";
 import type { RepostResponse } from "@/lib/types/api";
 
 interface Props {
@@ -38,12 +38,13 @@ export default function RepostCard({ repost, reposter, openLightbox }: Props) {
         <h2>{post.title}</h2>
         <p>{post.content}</p>
       </div>
-      {isRenderableMedia(post.mediaUrl, mediaType) && <MediaRenderer
+      {post.mediaUrl && <MediaRenderer
         className={`${mediaType === "video" || mediaType === "clip" ? "hero-video" : "hero-photo"} repost-media`}
         src={post.mediaUrl}
         type={mediaType}
         alt={post.title}
         onClick={mediaType === "image" && openLightbox ? () => openLightbox(post.mediaUrl!, post.title) : undefined}
+        fallbackLabel="Original post media unavailable"
       />}
       <footer className="repost-footer">
         <span>Shared from {creator.displayName}</span>

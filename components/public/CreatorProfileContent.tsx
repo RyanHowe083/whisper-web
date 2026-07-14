@@ -11,7 +11,6 @@ import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
 import TimeDisplay from "@/components/TimeDisplay";
 import PublicTopEight from "@/components/public/PublicTopEight";
-import SignalScorePanel from "@/components/public/SignalScorePanel";
 import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
 import { getMediaType, isRenderableMedia } from "@/lib/media";
 import RepostCard from "@/components/reposts/RepostCard";
@@ -129,7 +128,6 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
       <CreatorHeader creator={creator} creatorId={creatorId} firstPostId={firstPostId} isOwner={isOwner} following={showFollow ? following : null} followLoading={followLoading} onFollow={handleFollow} />
       {actionError && <div className="profile-action-error" role="alert">{actionError}</div>}
       <PublicTopEight creatorId={creatorId} isOwner={isOwner} />
-      {isOwner === false && <SignalScorePanel key={creatorId} creatorId={creatorId} />}
 
       {liveSession && (
         <Link href={`/live/${encodeURIComponent(liveSession.id)}`} style={{ textDecoration: "none", display: "block", marginBottom: 24 }}>
@@ -177,6 +175,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
                   <div style={{ fontSize: 16, color: "var(--ink)", lineHeight: 1.75 }}>
                     {s.publicResponse}
                   </div>
+                  <Link className="btn btn-secondary btn-sm public-answer-open" href={`/public-answers/${s.id}`}>Open Public Answer</Link>
                 </div>
               </article>
             );

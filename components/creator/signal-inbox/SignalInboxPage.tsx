@@ -43,7 +43,7 @@ export default function SignalInboxPage() {
       setNextCursor(page.nextCursor);
       if (!cursor) setSelectedIds(new Set());
     } catch (caught) {
-      const message = caught instanceof ApiError ? caught.message : "Signal Inbox could not be loaded";
+      const message = caught instanceof ApiError ? caught.message : "Reply themes could not be loaded";
       if (cursor) setActionError(message); else setError(message);
     } finally {
       setLoading(false);
@@ -90,7 +90,7 @@ export default function SignalInboxPage() {
 
   return (
     <main className="studio-page signal-inbox-page">
-      <header className="signal-page-header"><div><h1 className="page-title">Signal Inbox</h1><p>Real Replies grouped by shared themes. Review remains yours; grouping never publishes an answer.</p></div><div className="signal-page-total"><strong>{clusters.reduce((sum, cluster) => sum + cluster.replyCount, 0)}</strong><span>Replies in view</span></div></header>
+      <header className="signal-page-header"><div><span className="eyebrow">Creator tool</span><h1 className="page-title">Reply themes</h1><p>See recurring ideas across your Replies and turn a strong theme into a Public Answer. Nothing is published automatically.</p></div><div className="signal-page-total"><strong>{clusters.reduce((sum, cluster) => sum + cluster.replyCount, 0)}</strong><span>Replies in view</span></div></header>
       <SignalInboxFilters key={JSON.stringify(filters)} value={filters} posts={posts} postsError={postsError} onApply={setFilters} onRetryPosts={loadPosts} />
       {selectedIds.size > 0 && <div className="signal-bulk-bar"><span>{selectedIds.size} selected</span><button type="button" className="btn btn-secondary btn-sm" onClick={() => bulkUpdate("REVIEWED")}>Mark reviewed</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => bulkUpdate("ARCHIVED")}>Archive</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelectedIds(new Set())}>Clear</button></div>}
       {actionError && <div className="signal-action-error"><ErrorBanner message={actionError} /></div>}

@@ -2,7 +2,7 @@ import { Bookmark, ExternalLink, Heart } from "lucide-react";
 import Link from "next/link";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import MediaRenderer from "@/components/media/MediaRenderer";
-import { getMediaType, isRenderableMedia } from "@/lib/media";
+import { getMediaType } from "@/lib/media";
 import type { CreatorProfileResponse, PostResponse } from "@/lib/types/api";
 
 interface Props {
@@ -33,12 +33,13 @@ export default function SavedPostCard({ post, creator, kind, openLightbox }: Pro
       <h2>{post.title}</h2>
       <p>{post.content}</p>
     </div>
-    {isRenderableMedia(post.mediaUrl, mediaType) && <MediaRenderer
+    {post.mediaUrl && <MediaRenderer
       className={`${mediaType === "video" ? "hero-video" : "hero-photo"} saved-post-media`}
       src={post.mediaUrl}
       type={mediaType}
       alt={post.title}
       onClick={mediaType === "image" ? () => openLightbox(post.mediaUrl!, post.title) : undefined}
+      fallbackLabel="Saved post media unavailable"
     />}
     <footer className="saved-post-footer">
       <span>Only you can see your saved activity.</span>

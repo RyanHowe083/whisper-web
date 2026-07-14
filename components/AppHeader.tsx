@@ -37,7 +37,7 @@ const navItems: { label: string; href: string; icon: IconName; match: (path: str
   { label: "Home", href: "/", icon: "home", match: (path) => path === "/" },
   { label: "Explore", href: "/?view=explore", icon: "explore", match: (path) => path.startsWith("/search") },
   { label: "Clips", href: "/?view=clips", icon: "clips", match: (path) => path.startsWith("/clips") },
-  { label: "Inbox", href: "/?view=inbox", icon: "inbox", match: (path) => path === "/inbox" },
+  { label: "Replies", href: "/?view=inbox", icon: "inbox", match: (path) => path === "/inbox" },
   { label: "Profile", href: "/?view=profile", icon: "profile", match: (path) => path.startsWith("/creator/view") || path.startsWith("/creator/profile") },
 ];
 

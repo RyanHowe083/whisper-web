@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, CameraOff, LockKeyhole, Mic, MicOff, Radio, RefreshCw, ShieldCheck } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { LiveSessionResponse } from "@/lib/types/api";
+import type { CreatorProfileResponse, LiveSessionResponse } from "@/lib/types/api";
 import { getAuthState } from "@/lib/identity/auth";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
 
@@ -81,8 +81,19 @@ export default function LiveSetupPage() {
       router.replace(auth.userId ? "/onboarding/creator" : "/login?reason=session-required&returnTo=/creator/live");
       return;
     }
-    const timer = window.setTimeout(() => void startPreview(), 0);
-    return () => { window.clearTimeout(timer); stopPreview(); };
+    let active = true;
+    void apiClient.get<CreatorProfileResponse>("/api/creator/profile").then(() => {
+      if (active) void startPreview();
+    }).catch((caught) => {
+      if (!active) return;
+      if (caught instanceof ApiError && caught.status === 401) {
+        router.replace("/login?reason=session-required&returnTo=/creator/live");
+        return;
+      }
+      setError(caught instanceof ApiError ? caught.message : "Your creator profile could not be verified.");
+      setPermission("unavailable");
+    });
+    return () => { active = false; stopPreview(); };
   }, [router, startPreview, stopPreview]);
 
   const canSubmit = title.trim().length > 0 && permission === "ready" && !submitting && (cameraEnabled || microphoneEnabled);

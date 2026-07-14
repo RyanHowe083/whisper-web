@@ -34,7 +34,7 @@ export default function LivePrivateResponse({ question, onRespond }: { question:
   return <form className="live-private-response-form" onSubmit={submit}>
     <label htmlFor={`live-response-${question.id}`}>Private response</label>
     <textarea id={`live-response-${question.id}`} value={message} onChange={(event) => setMessage(event.target.value)} rows={3} maxLength={2000} placeholder="Write a response only this person will receive" required autoFocus />
-    <small>This is delivered to their private Whisper inbox and is never shown to the audience.</small>
+    <small>This appears in their My Replies inbox and is never shown to the audience.</small>
     {error && <p role="alert">{error}</p>}
     <div><button type="button" onClick={() => { setOpen(false); setError(""); }} disabled={sending}><X /> Cancel</button><button type="submit" disabled={sending || !message.trim()}><Send /> {sending ? "Sending" : "Send privately"}</button></div>
   </form>;

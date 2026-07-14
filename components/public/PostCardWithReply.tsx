@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
 import { conversationDisclosure, conversationModeOptions, requiredReplyVisibility } from "@/lib/conversation";
 import { getDevIdentity } from "@/lib/identity/dev-identity";
+import { getAuthState } from "@/lib/identity/auth";
 import type { ConversationMode, PostResponse, ReplyResponse } from "@/lib/types/api";
 import TimeDisplay from "@/components/TimeDisplay";
 import MediaRenderer from "@/components/media/MediaRenderer";
-import { getMediaType, isRenderableMedia } from "@/lib/media";
+import { getMediaType } from "@/lib/media";
 import ReplyMediaAttachments from "@/components/media/ReplyMediaAttachments";
 
 function ReplyThread({ postId, refreshKey }: { postId: string; refreshKey: number }) {
@@ -56,7 +57,8 @@ export default function PostCardWithReply({ post, creatorName, whispersEnabled }
   const [refreshKey, setRefreshKey] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const identity = getDevIdentity();
-  const isLoggedIn = !!identity.userId;
+  const auth = getAuthState();
+  const isLoggedIn = !!(auth.userId || identity.userId);
   const mode: ConversationMode = post.conversationMode ?? "PUBLIC";
   const disclosure = conversationDisclosure(mode, creatorName);
   const modeLabel = conversationModeOptions.find((option) => option.value === mode)?.label ?? "Public Replies";
@@ -97,7 +99,7 @@ export default function PostCardWithReply({ post, creatorName, whispersEnabled }
         <h3>{post.title}</h3>
         <TimeDisplay iso={post.publishedAt ?? post.createdAt} />
       </header>
-      {isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl)) && <div className="post-media"><MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="public-profile-media" /></div>}
+      {post.mediaUrl && <div className="post-media"><MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="public-profile-media" fallbackLabel="Post media unavailable" /></div>}
       <div className="post-copy">{isLong && !expanded ? `${post.content.slice(0, previewLength)}…` : post.content}</div>
       {isLong && <button type="button" className="text-button" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : "Read more"}</button>}
       {!privateMode && mode !== "DISABLED" && <ReplyThread postId={post.id} refreshKey={refreshKey} />}

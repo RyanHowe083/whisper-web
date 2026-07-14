@@ -36,8 +36,9 @@ import {
   X,
 } from "lucide-react";
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { ClipResponse, CreatorProfileResponse, CreatorSearchResponse, DirectMessageResponse, FeedItemResponse, FeedPageResponse, FeedScope, GifSearchItemResponse, InboxUnreadCountsResponse, LiveSessionResponse, NotificationResponse, PostResponse, ReplyMediaUploadResponse, ReplyResponse, RepostResponse } from "@/lib/types/api";
+import type { ClipResponse, CreatorProfileResponse, CreatorSearchResponse, DirectMessageResponse, FeedItemResponse, FeedPageResponse, FeedScope, GifSearchItemResponse, InboxUnreadCountsResponse, LiveSessionResponse, MyReplyResponse, NotificationResponse, PostResponse, ReplyMediaUploadResponse, ReplyResponse, RepostResponse } from "@/lib/types/api";
 import type { Audience, InboxTab, Modal, View } from "@/lib/ui-types";
 import WhisperProfileView from "@/components/profile/WhisperProfileView";
 import RepostAttribution from "@/components/reposts/RepostAttribution";
@@ -48,7 +49,7 @@ import { feedLabel, mergeFeedPages } from "@/lib/feed";
 import { conversationDisclosure, requiredReplyVisibility } from "@/lib/conversation";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import MediaRenderer, { ClipPreview, ImageMedia } from "@/components/media/MediaRenderer";
-import { getMediaType, isRenderableMedia } from "@/lib/media";
+import { getMediaType } from "@/lib/media";
 import ReplyMediaAttachments from "@/components/media/ReplyMediaAttachments";
 import PostActionButton from "@/components/PostActionButton";
 
@@ -112,8 +113,10 @@ export default function WhisperApp() {
   const [profile, setProfile] = useState<CreatorProfileResponse | null>(null);
   const [creatorDirectory, setCreatorDirectory] = useState<CreatorSearchResponse[]>([]);
   const [postMedia, setPostMedia] = useState<File | null>(null);
+  const [pendingPost, setPendingPost] = useState<PostResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [privateReplies, setPrivateReplies] = useState<ReplyResponse[]>([]);
+  const [myReplies, setMyReplies] = useState<MyReplyResponse[]>([]);
   const [directMessages, setDirectMessages] = useState<DirectMessageResponse[]>([]);
   const [notifications, setNotifications] = useState<NotificationResponse[]>([]);
   const [liveSessions, setLiveSessions] = useState<LiveSessionResponse[]>([]);
@@ -133,7 +136,7 @@ export default function WhisperApp() {
     const requestedView = params.get("view");
     if (requestedView === "home" || requestedView === "explore" || requestedView === "clips" || requestedView === "inbox" || requestedView === "profile") setView(requestedView);
     const requestedInboxTab = params.get("tab");
-    if (requestedInboxTab === "activity" || requestedInboxTab === "messages" || requestedInboxTab === "private" || requestedInboxTab === "system") setInboxTab(requestedInboxTab);
+    if (requestedInboxTab === "activity" || requestedInboxTab === "responses" || requestedInboxTab === "messages" || requestedInboxTab === "private" || requestedInboxTab === "system") setInboxTab(requestedInboxTab);
     if (params.get("feed") === "following" || params.get("feed") === "topics") setFeedTab(params.get("feed") as FeedScope);
     if (params.get("compose") === "1") setModal("create");
   }, []);
@@ -148,14 +151,16 @@ export default function WhisperApp() {
         setCreatorDirectory(directory);
         setLiveSessions(activeLive);
         setFollowed(new Set(directory.filter((creator) => creator.followedByCurrentUser).map((creator) => creator.creatorId)));
-        const [activity, messages, counts] = await Promise.all([
+        const [activity, messages, counts, sentReplies] = await Promise.all([
           apiClient.get<NotificationResponse[]>("/api/fan/notifications"),
           apiClient.get<DirectMessageResponse[]>("/api/messages/all"),
           apiClient.get<InboxUnreadCountsResponse>("/api/v1/inbox/unread-counts"),
+          apiClient.get<MyReplyResponse[]>("/api/fan/inbox"),
         ]);
         setNotifications(activity);
         setDirectMessages(messages);
         setUnreadCounts(counts);
+        setMyReplies(sentReplies);
         setSelectedDirectMessageId((current) => current ?? messages[0]?.id ?? null);
         try {
           const ownProfile = await apiClient.get<CreatorProfileResponse>("/api/creator/profile");
@@ -222,7 +227,7 @@ export default function WhisperApp() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const currentTitle = useMemo(() => ({ home: "Home", explore: "Explore", clips: "Clips", inbox: "Inbox", profile: "Profile" })[view], [view]);
+  const currentTitle = useMemo(() => ({ home: "Home", explore: "Explore", clips: "Clips", inbox: "Replies", profile: "Profile" })[view], [view]);
 
   function navigate(next: View) {
     setView(next);
@@ -262,6 +267,9 @@ export default function WhisperApp() {
       setSelectedDirectMessageId(item.relatedEntityId);
       setInboxTab("messages");
       navigate("inbox");
+    } else if (item.relatedEntityType === "WHISPER") {
+      setInboxTab("responses");
+      navigate("inbox");
     } else {
       setSelectedNotification({ title: item.title, body: item.body ?? "", kind: section });
       setModal("inbox-item");
@@ -283,6 +291,7 @@ export default function WhisperApp() {
     await logout();
     setPosts([]);
     setPrivateReplies([]);
+    setMyReplies([]);
     setDirectMessages([]);
     setNotifications([]);
     setFeedPages({ "for-you": null, following: null, topics: null });
@@ -292,21 +301,26 @@ export default function WhisperApp() {
   async function publishPost() {
     if (!postDraft.trim()) return setToast("Add something to your post first");
     setBusy(true);
+    let post = pendingPost;
     try {
-      const post = await apiClient.post<PostResponse>("/api/creator/posts", {
-        title: postDraft.trim().slice(0, 80),
-        content: postDraft.trim(),
-      });
+      if (!post) {
+        post = await apiClient.post<PostResponse>("/api/creator/posts", {
+          title: postDraft.trim().slice(0, 80),
+          content: postDraft.trim(),
+        });
+        setPendingPost(post);
+      }
       if (postMedia) await apiClient.upload<{ publicUrl: string }>(`/api/creator/posts/${post.id}/media`, postMedia);
       const published = await apiClient.patch<PostResponse>(`/api/creator/posts/${post.id}/publish`);
       setPosts((current) => [published, ...current.filter((item) => item.id !== published.id)]);
       setPostDraft("");
       setPostMedia(null);
+      setPendingPost(null);
       setModal(null);
       setToast("Post published");
       navigate("home");
     } catch (error) {
-      setToast(errorMessage(error));
+      setToast(post ? `Your draft is safe. ${errorMessage(error)}` : errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -361,7 +375,7 @@ export default function WhisperApp() {
           <NavButton view="home" active={view === "home"} icon={<Home />} label="Home" onClick={navigate} />
           <NavButton view="explore" active={view === "explore"} icon={<Compass />} label="Explore" onClick={navigate} />
           <NavButton view="clips" active={view === "clips"} icon={<Clapperboard />} label="Clips" onClick={navigate} />
-          <NavButton view="inbox" active={view === "inbox"} icon={<Inbox />} label="Inbox" onClick={navigate} badge={unreadCounts.total > 0} />
+          <NavButton view="inbox" active={view === "inbox"} icon={<Inbox />} label="Replies" onClick={navigate} badge={unreadCounts.total > 0} />
           <NavButton view="profile" active={view === "profile"} icon={<CircleUserRound />} label="Profile" onClick={navigate} />
         </nav>
         <div className="top-actions">
@@ -403,7 +417,7 @@ export default function WhisperApp() {
               <span>Share a moment...</span>
               <ImageIcon />
             </button>
-            {feedLoading && !feedPages[feedTab] ? <div className="feed-loading" role="status">Loading {feedLabel(feedTab)}…</div> : feedError && !feedPages[feedTab] ? (
+            {feedLoading && !feedPages[feedTab] ? <FeedSkeleton label={`Loading ${feedLabel(feedTab)}`} /> : feedError && !feedPages[feedTab] ? (
               <EmptyState icon={<Shield />} title="Feed unavailable" body={feedError} action="Retry" onAction={() => { setFeedPages((current) => ({ ...current, [feedTab]: null })); setFeedReloadKey((current) => current + 1); }} />
             ) : feedTab === "following" && (feedPages.following?.items.length ?? 0) === 0 ? (
               <EmptyState icon={<UserPlus />} title="Your following feed is quiet" body="Follow a few creators to make this space yours." action="Explore creators" onAction={() => navigate("explore")} />
@@ -423,10 +437,10 @@ export default function WhisperApp() {
         </div>
       ) : (
         <main className="page-shell" id="main-content">
-          <PageHeader title={currentTitle} subtitle={{ explore: "Find the people and moments shaping tonight.", clips: "Small moments worth replaying.", inbox: "Everything people sent your way.", profile: "Your corner of Whisper.", home: "" }[view]} onCreate={() => setModal("create")} />
+          <PageHeader title={currentTitle} subtitle={{ explore: "Find people, clips, and live moments worth following.", clips: "Small moments worth replaying.", inbox: "Replies, messages, and creator responses in one place.", profile: "Your corner of Whisper.", home: "" }[view]} onCreate={() => setModal("create")} />
           {view === "explore" && <ExploreView query={search} setQuery={setSearch} followed={followed} toggleFollow={toggleFollow} navigate={navigate} directory={creatorDirectory} openCreator={openCreatorProfile} liveSessions={liveSessions} />}
           {view === "clips" && <ClipsView clips={publishedClips} playing={playing} setPlaying={setPlaying} openEditor={() => window.location.assign("/host/clips")} openLightbox={openLightbox} />}
-          {view === "inbox" && <InboxView tab={inboxTab} setTab={setInboxTab} selectedReply={selectedReplyIndex} setSelectedReply={setSelectedReplyIndex} selectedMessageId={selectedDirectMessageId} setSelectedMessageId={setSelectedDirectMessageId} openAnswer={() => setModal("public-answer")} notify={setToast} replies={privateReplies} setReplies={setPrivateReplies} messages={directMessages} setMessages={setDirectMessages} notifications={notifications} openNotification={openNotification} creatorId={profile?.id ?? null} counts={unreadCounts} setCounts={setUnreadCounts} />}
+          {view === "inbox" && <InboxView tab={inboxTab} setTab={setInboxTab} selectedReply={selectedReplyIndex} setSelectedReply={setSelectedReplyIndex} selectedMessageId={selectedDirectMessageId} setSelectedMessageId={setSelectedDirectMessageId} openAnswer={() => setModal("public-answer")} notify={setToast} replies={privateReplies} setReplies={setPrivateReplies} myReplies={myReplies} messages={directMessages} setMessages={setDirectMessages} notifications={notifications} openNotification={openNotification} creatorId={profile?.id ?? null} counts={unreadCounts} setCounts={setUnreadCounts} />}
           {view === "profile" && <WhisperProfileView tab={profileTab} setTab={setProfileTab} openSettings={() => window.location.assign("/creator/profile")} editProfile={() => setModal("edit-profile")} newPost={() => setModal("create")} goLive={openLiveStudio} profile={profile} posts={posts} reposts={reposts} clips={publishedClips} toggleFollow={toggleFollow} openCreator={openCreatorProfile} openLightbox={openLightbox} notify={setToast} />}
         </main>
       )}
@@ -437,7 +451,7 @@ export default function WhisperApp() {
         <NavButton view="home" active={view === "home"} icon={<Home />} label="Home" onClick={navigate} />
         <NavButton view="explore" active={view === "explore"} icon={<Compass />} label="Explore" onClick={navigate} />
         <NavButton view="clips" active={view === "clips"} icon={<Clapperboard />} label="Clips" onClick={navigate} />
-        <NavButton view="inbox" active={view === "inbox"} icon={<Inbox />} label="Inbox" onClick={navigate} badge={unreadCounts.total > 0} />
+        <NavButton view="inbox" active={view === "inbox"} icon={<Inbox />} label="Replies" onClick={navigate} badge={unreadCounts.total > 0} />
         <NavButton view="profile" active={view === "profile"} icon={<CircleUserRound />} label="Profile" onClick={navigate} />
       </nav>
 
@@ -544,6 +558,7 @@ function PostCard({ post, creatorName, creatorAvatarUrl, onMedia, onThread, noti
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [interactionError, setInteractionError] = useState("");
   const [interactionReload, setInteractionReload] = useState(0);
+  const [creatorRepliesEnabled, setCreatorRepliesEnabled] = useState<boolean | null>(null);
   const replyRef = useRef<HTMLTextAreaElement>(null);
   const mediaType = getMediaType(post.mediaUrl);
   const disclosure = conversationDisclosure(post.conversationMode, creatorName, post.audience);
@@ -554,7 +569,8 @@ function PostCard({ post, creatorName, creatorAvatarUrl, onMedia, onThread, noti
     Promise.all([
       apiClient.get<PostInteractionResponse>(`/api/v1/posts/${post.id}/interactions`),
       apiClient.get<ReplyResponse[]>(`/api/v1/posts/${post.id}/replies`),
-    ]).then(([interaction, replies]) => {
+      apiClient.get<CreatorProfileResponse>(`/api/creators/${post.creatorId}`),
+    ]).then(([interaction, replies, creator]) => {
       if (!active) return;
       setInteractionError("");
       setLiked(interaction.liked);
@@ -563,11 +579,12 @@ function PostCard({ post, creatorName, creatorAvatarUrl, onMedia, onThread, noti
       setLikeCount(interaction.likeCount);
       setRepostCount(interaction.repostCount);
       setReplyCount(replies.length);
+      setCreatorRepliesEnabled(creator.whispersEnabled);
     }).catch((error) => {
       if (active) setInteractionError(error instanceof ApiError ? error.message : "Post activity could not be loaded");
     });
     return () => { active = false; };
-  }, [post.id, interactionReload]);
+  }, [post.creatorId, post.id, interactionReload]);
 
   const toggleInteraction = async (type: "likes" | "bookmarks" | "reposts", enabled: boolean) => {
     try {
@@ -663,7 +680,7 @@ function PostCard({ post, creatorName, creatorAvatarUrl, onMedia, onThread, noti
       </header>
       {interactionError && <div className="post-activity-error" role="alert"><span>{interactionError}</span><button type="button" onClick={() => setInteractionReload((value) => value + 1)}>Retry</button></div>}
       <button className="post-copy" type="button" onClick={onThread}>{post.content}</button>
-      {isRenderableMedia(post.mediaUrl, mediaType) && <MediaRenderer className={mediaType === "video" ? "hero-video" : "hero-photo"} src={post.mediaUrl} type={mediaType} alt={post.title} onClick={mediaType === "image" ? onMedia : undefined} />}
+      {post.mediaUrl && <MediaRenderer className={mediaType === "video" ? "hero-video" : "hero-photo"} src={post.mediaUrl} type={mediaType} alt={post.title} onClick={mediaType === "image" ? onMedia : undefined} fallbackLabel="Post media unavailable" />}
       <div className="post-actions">
         <PostActionButton label={liked ? "Unlike" : "Like"} className={liked ? "liked" : ""} onClick={() => void toggleInteraction("likes", liked)} aria-pressed={liked}><Heart /> <span>{formatCount(likeCount)}</span></PostActionButton>
         <PostActionButton label="View Replies" onClick={onThread}><MessageCircle /> <span>{formatCount(replyCount)}</span></PostActionButton>
@@ -671,7 +688,7 @@ function PostCard({ post, creatorName, creatorAvatarUrl, onMedia, onThread, noti
         <PostActionButton label={saved ? "Remove Bookmark" : "Bookmark"} className={saved ? "saved" : ""} onClick={() => void toggleInteraction("bookmarks", saved)} aria-pressed={saved}><Bookmark /></PostActionButton>
         <PostActionButton label="Share" className="share-action" onClick={() => void share()}><Share2 /></PostActionButton>
       </div>
-      {post.conversationMode === "DISABLED" ? <div className="reply-closed" role="status"><Lock /><span><strong>Replies are closed</strong><small>Existing replies keep their original visibility.</small></span></div> : <form className="reply-composer" onSubmit={submitReply}>
+      {post.conversationMode === "DISABLED" || creatorRepliesEnabled === false ? <div className="reply-closed" role="status"><Lock /><span><strong>Replies are closed</strong><small>Existing replies keep their original visibility.</small></span></div> : <form className="reply-composer" onSubmit={submitReply}>
         <div className="reply-input-row"><Avatar index={0} size="md" /><label><span className="sr-only">Reply to {creatorName}</span><textarea ref={replyRef} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={`Reply to ${creatorName}...`} rows={2} /></label></div>
         {(replyMedia.length > 0 || gif) && <div className="reply-media-preview">{replyMedia.map((item) => <span key={item.mediaId}><ImageMedia src={item.url} alt="Reply attachment preview" /><button type="button" onClick={() => setReplyMedia((items) => items.filter((media) => media.mediaId !== item.mediaId))} aria-label="Remove image"><X /></button></span>)}{gif && <span><ImageMedia src={gif.previewUrl} alt={gif.title} /><button type="button" onClick={() => setGif(null)} aria-label="Remove GIF"><X /></button></span>}</div>}
         {post.conversationMode === "PUBLIC" && <fieldset className="audience-fieldset">
@@ -735,7 +752,7 @@ function ClipsView({ clips, playing, setPlaying, openEditor, openLightbox }: { c
   );
 }
 
-function InboxView({ tab, setTab, selectedReply, setSelectedReply, selectedMessageId, setSelectedMessageId, openAnswer, notify, replies, setReplies, messages, setMessages, notifications, openNotification, creatorId, counts, setCounts }: { tab: InboxTab; setTab: (v: InboxTab) => void; selectedReply: number; setSelectedReply: (v: number) => void; selectedMessageId: string | null; setSelectedMessageId: (id: string | null) => void; openAnswer: () => void; notify: (t: string) => void; replies: ReplyResponse[]; setReplies: (replies: ReplyResponse[] | ((current: ReplyResponse[]) => ReplyResponse[])) => void; messages: DirectMessageResponse[]; setMessages: (messages: DirectMessageResponse[] | ((current: DirectMessageResponse[]) => DirectMessageResponse[])) => void; notifications: NotificationResponse[]; openNotification: (item: NotificationResponse, section?: "activity" | "system") => void; creatorId: string | null; counts: InboxUnreadCountsResponse; setCounts: (counts: InboxUnreadCountsResponse) => void }) {
+function InboxView({ tab, setTab, selectedReply, setSelectedReply, selectedMessageId, setSelectedMessageId, openAnswer, notify, replies, setReplies, myReplies, messages, setMessages, notifications, openNotification, creatorId, counts, setCounts }: { tab: InboxTab; setTab: (v: InboxTab) => void; selectedReply: number; setSelectedReply: (v: number) => void; selectedMessageId: string | null; setSelectedMessageId: (id: string | null) => void; openAnswer: () => void; notify: (t: string) => void; replies: ReplyResponse[]; setReplies: (replies: ReplyResponse[] | ((current: ReplyResponse[]) => ReplyResponse[])) => void; myReplies: MyReplyResponse[]; messages: DirectMessageResponse[]; setMessages: (messages: DirectMessageResponse[] | ((current: DirectMessageResponse[]) => DirectMessageResponse[])) => void; notifications: NotificationResponse[]; openNotification: (item: NotificationResponse, section?: "activity" | "system") => void; creatorId: string | null; counts: InboxUnreadCountsResponse; setCounts: (counts: InboxUnreadCountsResponse) => void }) {
   const [moderatingReplyId, setModeratingReplyId] = useState<string | null>(null);
   const activeReply = replies[selectedReply] ?? null;
   const unreadMessages = messages.filter((message) => message.recipientCreatorId === creatorId && !message.read).length;
@@ -771,13 +788,19 @@ function InboxView({ tab, setTab, selectedReply, setSelectedReply, selectedMessa
   }, [activeReply, notify, setCounts, setReplies, tab]);
   return (
     <div className="inbox-shell panel">
-      <div className="inbox-tabs" role="tablist"><button className={tab === "activity" ? "active" : ""} type="button" onClick={() => setTab("activity")}>Activity {counts.activity > 0 && <i>{counts.activity}</i>}</button><button className={tab === "messages" ? "active" : ""} type="button" onClick={() => setTab("messages")}>Messages {unreadMessages > 0 && <i>{unreadMessages}</i>}</button><button className={tab === "private" ? "active" : ""} type="button" onClick={() => setTab("private")}>Just for You {counts.justForYou > 0 && <i>{counts.justForYou}</i>}</button><button className={tab === "system" ? "active" : ""} type="button" onClick={() => setTab("system")}>System {counts.system > 0 && <i>{counts.system}</i>}</button></div>
+      <div className="inbox-tabs" role="tablist"><button className={tab === "activity" ? "active" : ""} type="button" onClick={() => setTab("activity")}>Activity {counts.activity > 0 && <i>{counts.activity}</i>}</button><button className={tab === "responses" ? "active" : ""} type="button" onClick={() => setTab("responses")}>My Replies</button><button className={tab === "messages" ? "active" : ""} type="button" onClick={() => setTab("messages")}>Messages {unreadMessages > 0 && <i>{unreadMessages}</i>}</button>{creatorId && <button className={tab === "private" ? "active" : ""} type="button" onClick={() => setTab("private")}>For creators {counts.justForYou > 0 && <i>{counts.justForYou}</i>}</button>}<button className={tab === "system" ? "active" : ""} type="button" onClick={() => setTab("system")}>System {counts.system > 0 && <i>{counts.system}</i>}</button></div>
       {tab === "activity" && <div className="activity-list">{activityItems.length ? activityItems.map((item, index) => <button type="button" key={item.id} onClick={() => void openNotification(item)}><Avatar index={index} size="md" /><span><strong>{item.title}</strong><small>{item.body}</small></span><ChevronDown /></button>) : <EmptyState icon={<Bell />} title="No activity yet" body="New replies, follows, and live events will appear here." />}</div>}
       {tab === "messages" && <DirectMessagesView messages={messages} setMessages={setMessages} selectedMessageId={selectedMessageId} setSelectedMessageId={setSelectedMessageId} creatorId={creatorId} notify={notify} />}
+      {tab === "responses" && <MyRepliesView replies={myReplies} />}
       {tab === "system" && <div className="activity-list">{systemItems.length ? systemItems.map((item) => <button key={item.id} type="button" onClick={() => void openNotification(item, "system")}><span className="system-icon"><Shield /></span><span><strong>{item.title}</strong><small>{item.body}</small></span><ChevronDown /></button>) : <EmptyState icon={<Shield />} title="No system messages" body="Account and moderation updates will appear here." />}</div>}
       {tab === "private" && (activeReply ? <div className="private-inbox"><div className="message-list">{replies.map((item, index) => <button type="button" key={item.id} className={selectedReply === index ? "active" : ""} onClick={() => selectReply(index)}><Avatar index={index} size="md" /><span><strong>{item.anonymous ? "Anonymous" : item.sender?.displayName ?? "Reply"}{item.moderationStatus === "PENDING" ? " · Review" : ""}{!item.read && <i />}</strong><small>{item.text}</small></span></button>)}</div><section className="message-detail"><div className="message-detail-head"><Avatar index={selectedReply} size="lg" /><div><span className="eyebrow">Just for You</span><h2>{activeReply.anonymous ? "Anonymous" : activeReply.sender?.displayName ?? "Reply"}</h2><small>{activeReply.moderationStatus === "PENDING" ? "Awaiting creator review and not public" : "Visible only to you and the sender"}</small></div><IconButton label="Message options"><Ellipsis /></IconButton></div><div className="message-bubble">{activeReply.text}</div><ReplyMediaAttachments mediaUrls={activeReply.mediaUrls} gifUrl={activeReply.gifUrl} />{activeReply.moderationStatus === "PENDING" && <div className="answer-note"><Shield /><span><strong>Creator-Curated review</strong><small>Approval makes this reply visible to the post audience. Rejection keeps it private.</small></span><button type="button" disabled={moderatingReplyId === activeReply.id} onClick={() => void moderateReply(activeReply, "APPROVED")}>Approve</button><button type="button" disabled={moderatingReplyId === activeReply.id} onClick={() => void moderateReply(activeReply, "REJECTED")}>Reject</button></div>}{activeReply.publicAnswerId ? <div className="answer-note"><Sparkles /><span><strong>Answered publicly</strong><small>The private sender remains hidden.</small></span><button type="button" onClick={() => window.location.assign(`/public-answers/${activeReply.publicAnswerId}`)}>View Public Answer</button></div> : activeReply.moderationStatus !== "APPROVED" ? <div className="answer-note answer-disabled"><Shield /><span><strong>Public Answer unavailable</strong><small>This reply must be approved before it can be used.</small></span><button type="button" disabled>Create Public Answer</button></div> : activeReply.allowPublicAnswer ? <div className="answer-note"><Sparkles /><span><strong>This sender allowed a Public Answer</strong><small>You can share selected text without revealing who sent it.</small></span><button type="button" onClick={openAnswer}>Create Public Answer</button></div> : <div className="answer-note answer-disabled"><Shield /><span><strong>Public Answer not permitted</strong><small>The sender did not grant permission to reuse this private reply publicly.</small></span><button type="button" disabled>Create Public Answer</button></div>}</section></div> : <EmptyState icon={<Lock />} title="Nothing in Just for You" body="Creator-only and Creator-Curated replies will appear here." />)}
     </div>
   );
+}
+
+function MyRepliesView({ replies }: { replies: MyReplyResponse[] }) {
+  if (!replies.length) return <EmptyState icon={<MessageCircle />} title="Your Replies will show up here" body="Reply to a post to keep track of the conversation and any creator response." action="Browse Home" onAction={() => window.location.assign("/")} />;
+  return <div className="my-replies-list">{replies.map((reply) => <article className="my-reply-card" key={reply.whisperId}><header><AvatarDisplay name={reply.creatorDisplayName ?? "Creator"} avatarUrl={reply.creatorAvatarUrl} size={44} borderRadius="50%" /><span><strong>{reply.creatorDisplayName ?? "Creator"}</strong><small>{new Date(reply.createdAt).toLocaleDateString()}</small></span><Link href={`/c/${reply.creatorId}/p/${reply.postId}`}>Open post</Link></header><div className="my-reply-sent"><small>Your Reply</small><p>{reply.message}</p></div>{reply.replyMessage ? <div className="creator-response"><Sparkles /><span><small>Creator response</small><p>{reply.replyMessage}</p></span></div> : <div className="reply-waiting"><MessageCircle /><span>No private response yet</span></div>}{reply.creatorReaction && <div className="reply-reaction">Creator reacted: <strong>{reply.creatorReaction.toLowerCase()}</strong></div>}{reply.stitchId && <Link className="btn btn-secondary btn-sm" href={`/public-answers/${reply.stitchId}`}>View Public Answer</Link>}</article>)}</div>;
 }
 
 function DirectMessagesView({ messages, setMessages, selectedMessageId, setSelectedMessageId, creatorId, notify }: { messages: DirectMessageResponse[]; setMessages: (messages: DirectMessageResponse[] | ((current: DirectMessageResponse[]) => DirectMessageResponse[])) => void; selectedMessageId: string | null; setSelectedMessageId: (id: string | null) => void; creatorId: string | null; notify: (message: string) => void }) {
@@ -894,12 +917,15 @@ function CreateModal({ draft, setDraft, publish, media, setMedia, busy }: { draf
 
   const selectMedia = (file: File | null) => {
     if (!file) return;
-    if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
-      setMediaError("Choose an image or video file.");
+    const supported = ["image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/webm"];
+    if (!supported.includes(file.type)) {
+      setMediaError("Choose a JPG, PNG, GIF, WebP, MP4, or WebM file.");
       return;
     }
-    if (file.size > 50 * 1024 * 1024) {
-      setMediaError("The file must be smaller than 50 MB.");
+    const isVideo = file.type.startsWith("video/");
+    const limit = isVideo ? 50 : 10;
+    if (file.size > limit * 1024 * 1024) {
+      setMediaError(`${isVideo ? "Video" : "Images"} must be ${limit} MB or smaller.`);
       return;
     }
     setMediaError("");
@@ -931,4 +957,8 @@ function PublicAnswerModal({ reply, close, notify }: { reply: ReplyResponse; clo
 
 function EmptyState({ icon, title, body, action, onAction }: { icon: ReactNode; title: string; body: string; action?: string; onAction?: () => void }) {
   return <div className="empty-state"><span>{icon}</span><h2>{title}</h2><p>{body}</p>{action && <button className="gradient-cta" type="button" onClick={onAction}>{action}</button>}</div>;
+}
+
+function FeedSkeleton({ label }: { label: string }) {
+  return <div className="feed-skeleton" role="status" aria-label={label}>{Array.from({ length: 2 }, (_, index) => <div className="feed-skeleton-card" key={index}><span className="feed-skeleton-avatar" /><div><i /><i /></div><b /><b /><em /></div>)}</div>;
 }

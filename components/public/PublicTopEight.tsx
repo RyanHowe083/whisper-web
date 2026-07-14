@@ -1,6 +1,6 @@
 "use client";
 
-import { LockKeyhole, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import AvatarDisplay from "@/components/AvatarDisplay";
@@ -41,7 +41,7 @@ export default function PublicTopEight({ creatorId, isOwner }: { creatorId: stri
   return <>
     <section className="top-eight-panel panel public-top-eight" aria-busy={loading}>
       <div className="section-title">
-        <div><Sparkles /><h2>Top 8</h2>{isOwner && <span className="top-eight-private-label"><LockKeyhole /> Private by default</span>}</div>
+        <div><Sparkles /><h2>Top 8</h2>{isOwner && <span className="top-eight-private-label">Your picks</span>}</div>
         {isOwner && privateData && <button type="button" onClick={() => setEditing(true)}>{members.length ? "Manage Top 8" : "Add people"}</button>}
       </div>
       {loading ? <div className="top-eight-loading" role="status">{Array.from({ length: 4 }, (_, index) => <span key={index} />)}<em>Loading Top 8…</em></div>
@@ -52,10 +52,10 @@ export default function PublicTopEight({ creatorId, isOwner }: { creatorId: stri
               <span className="top-eight-position">{member.position}</span>
               <AvatarDisplay name={member.displayName} avatarUrl={member.avatarUrl} size={58} borderRadius="50%" />
               <strong>{member.displayName}</strong>
-              {isOwner && "publicOptIn" in member && <small>{member.publicOptIn && privateData?.publicEnabled ? "Visible publicly" : "Private selection"}</small>}
+              {isOwner && "publicOptIn" in member && <small>{member.publicOptIn && privateData?.publicEnabled ? "Visible publicly" : "Only you can see this pick"}</small>}
             </Link>;
           })}</div>
-            : <div className="top-eight-empty"><p>Choose up to eight supporters. Signal Score can suggest people, but you control every position.</p>{isOwner && <button className="secondary-cta" type="button" onClick={() => setEditing(true)}>Add people</button>}</div>}
+            : <div className="top-eight-empty"><p>Choose up to eight people who make your corner of Whisper more fun. You control every position.</p>{isOwner && <button className="secondary-cta" type="button" onClick={() => setEditing(true)}>Add people</button>}</div>}
     </section>
     {editing && privateData && <TopEightManagerDialog initial={privateData} close={() => setEditing(false)} saved={(value) => { setResult({ key: requestKey, privateData: value, publicData: null, error: "" }); setEditing(false); }} />}
   </>;

@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Whisper",
-  description: "A private-first creator platform for posts, private replies, Public Answers, clips, and live moments.",
+  description: "A social app for posts, Replies, Public Answers, clips, and live moments.",
 };
 
 export const viewport: Viewport = {

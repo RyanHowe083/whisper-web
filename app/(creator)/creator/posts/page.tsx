@@ -9,6 +9,8 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
 import TimeDisplay from "@/components/TimeDisplay";
+import MediaRenderer from "@/components/media/MediaRenderer";
+import { getMediaType } from "@/lib/media";
 
 function PostWithReplies({ post, onTogglePublish }: { post: PostResponse; onTogglePublish: (e: React.MouseEvent, post: PostResponse) => void }) {
   const [replies, setReplies] = useState<WhisperResponse[]>([]);
@@ -36,6 +38,7 @@ function PostWithReplies({ post, onTogglePublish }: { post: PostResponse; onTogg
           <p style={{ fontSize: 14, color: "var(--muted)", margin: 0, lineHeight: 1.55, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" }}>
             {post.content}
           </p>
+          {post.mediaUrl && <MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="creator-post-media" fallbackLabel="Post media unavailable" />}
         </div>
         <div style={{ display: "flex", flexDirection: "column" as const, alignItems: "flex-end", gap: 8, flexShrink: 0 }}>
           <TimeDisplay iso={post.createdAt} />
@@ -49,7 +52,6 @@ function PostWithReplies({ post, onTogglePublish }: { post: PostResponse; onTogg
         </div>
       </div>
 
-      {/* Replies section */}
       <div style={{ marginTop: 20, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink)", marginBottom: 12 }}>
           💬 Replies{" "}
@@ -96,8 +98,8 @@ export default function CreatorPostsPage() {
   }, [fetchPosts]);
 
   const handlePostCreated = (post: PostResponse) => {
-    setPosts((prev) => [post, ...prev]);
-    setShowComposer(false);
+    setPosts((prev) => [post, ...prev.filter((item) => item.id !== post.id)]);
+    if (post.published) setShowComposer(false);
   };
 
   const handleTogglePublish = async (e: React.MouseEvent, post: PostResponse) => {

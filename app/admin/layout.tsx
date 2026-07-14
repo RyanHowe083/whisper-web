@@ -27,10 +27,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {[
             { href: "/admin", label: "Overview" },
             { href: "/admin/moderation", label: "Moderation" },
-            { href: "/admin/users", label: "Users" },
-            { href: "/admin/creators", label: "Creators" },
-            { href: "/admin/content", label: "Content" },
-            { href: "/admin/entitlements", label: "Entitlements" },
           ].map(({ href, label }) => (
             <Link key={href} href={href} style={{
               padding: "8px 12px", borderRadius: "var(--radius-sm)",

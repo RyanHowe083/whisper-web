@@ -64,7 +64,7 @@ export default function LiveQuestionComposer({ session, creatorName }: { session
         publicAnswerConsent,
         clipConsent,
       });
-      if (!question.receiptToken) throw new Error("Whisper did not return a private question receipt.");
+      if (!question.receiptToken) throw new Error("The app did not return a private question receipt.");
       saveReceipt(session.id, { id: question.id, receiptToken: question.receiptToken });
       setQuestions((current) => [{ ...question, receiptToken: null }, ...current]);
       setMessage("");
