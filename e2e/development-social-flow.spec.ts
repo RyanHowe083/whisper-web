@@ -9,9 +9,9 @@ test("development account can use scoped feeds, profile dialogs, Top 8, and serv
   await page.getByLabel("Email").fill("maya.chen@whisper.local");
   await page.getByLabel("Password").fill(password!);
   await page.getByRole("button", { name: "Sign In" }).click();
-  await expect(page).toHaveURL(/view=inbox/);
+  await expect(page).toHaveURL(/creator\/inbox/);
 
-  await page.getByRole("button", { name: "Home" }).first().click();
+  await page.goto("/home");
   await page.getByRole("tab", { name: "Following" }).click();
   await expect(page.getByText("You follow this creator").first()).toBeVisible();
   await page.getByRole("tab", { name: "Topics" }).click();
@@ -27,7 +27,23 @@ test("development account can use scoped feeds, profile dialogs, Top 8, and serv
 
   await page.getByRole("button", { name: "Profile" }).first().click();
   await expect(page.getByRole("heading", { name: "Top 8" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Kairos/ })).toBeVisible();
+  await page.getByRole("button", { name: "Manage Top 8" }).click();
+  const topEightDialog = page.getByRole("dialog", { name: "Manage Top 8" });
+  await expect(topEightDialog).toBeVisible();
+  await expect(topEightDialog.getByText("Selected supporters")).toBeVisible();
+  const selectedRows = topEightDialog.locator(".top-eight-edit-row");
+  const selectedCount = await selectedRows.count();
+  const candidate = topEightDialog.locator(".top-eight-candidates > button").first();
+  await expect(candidate).toBeVisible();
+  await candidate.click();
+  await expect(selectedRows).toHaveCount(selectedCount + 1);
+  const firstName = await selectedRows.first().locator("strong").innerText();
+  await selectedRows.first().getByRole("button", { name: `Move ${firstName} down` }).click();
+  await topEightDialog.getByRole("button", { name: "Save Top 8" }).click();
+  await expect(topEightDialog).toBeHidden();
+  await page.getByRole("button", { name: "Manage Top 8" }).click();
+  await expect(page.getByRole("dialog", { name: "Manage Top 8" }).locator(".top-eight-edit-row").first().locator("strong")).not.toHaveText(firstName);
+  await page.getByRole("button", { name: "Close Top 8 manager" }).click();
   await page.locator(".profile-stats").getByRole("button", { name: /Following/ }).click();
   await expect(page.getByRole("dialog", { name: "Following" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Following" }).getByRole("button", { name: /Kairos avatar Kairos/ })).toBeVisible();

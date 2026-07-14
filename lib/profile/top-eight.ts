@@ -17,3 +17,12 @@ export function placeTopEightMember<T>(items: readonly T[], from: number, to: nu
 export function topEightChanged(initialIds: readonly string[], selectedIds: readonly string[]): boolean {
   return initialIds.length !== selectedIds.length || initialIds.some((id, index) => id !== selectedIds[index]);
 }
+
+export function topEightSelectionChanged(
+  initial: readonly { userId: string; locked: boolean }[],
+  selected: readonly { userId: string; locked: boolean }[]
+): boolean {
+  return initial.length !== selected.length || initial.some((member, index) =>
+    member.userId !== selected[index]?.userId || member.locked !== selected[index]?.locked
+  );
+}

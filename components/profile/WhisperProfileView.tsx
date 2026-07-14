@@ -1,10 +1,10 @@
 "use client";
 
-import { Bookmark, Check, ChevronDown, Heart, Image as ImageIcon, Plus, Radio, Search, Settings, Shield, Sparkles, Users, X } from "lucide-react";
+import { Bookmark, Check, Heart, Image as ImageIcon, Plus, Radio, Search, Settings, Shield, Sparkles, Users, X } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { ClipResponse, CreatorProfileResponse, PostResponse, ProfileListPageResponse, ProfileListUserResponse, SavedPostsPageResponse, TopEightResponse } from "@/lib/types/api";
-import { moveTopEightMember, placeTopEightMember, topEightChanged } from "@/lib/profile/top-eight";
+import type { ClipResponse, CreatorProfileResponse, PostResponse, ProfileListPageResponse, ProfileListUserResponse, SavedPostsPageResponse } from "@/lib/types/api";
+import PublicTopEight from "@/components/public/PublicTopEight";
 
 type ProfileTab = "posts" | "media" | "clips" | "saved";
 
@@ -27,17 +27,6 @@ interface Props {
 export default function WhisperProfileView(props: Props) {
   const { profile } = props;
   const [people, setPeople] = useState<"followers" | "following" | null>(null);
-  const [topEight, setTopEight] = useState<TopEightResponse | null>(null);
-  const [editingTopEight, setEditingTopEight] = useState(false);
-
-  useEffect(() => {
-    if (!profile) return;
-    let active = true;
-    void apiClient.get<TopEightResponse>(`/api/v1/profiles/${profile.id}/top-eight`).then((value) => {
-      if (active) setTopEight(value);
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, [profile]);
 
   return <div className="profile-shell">
     <section className="profile-card panel">
@@ -52,14 +41,13 @@ export default function WhisperProfileView(props: Props) {
         <div className="profile-ctas"><button className="gradient-cta" onClick={props.newPost} type="button"><Plus />New post</button><button className="secondary-cta" onClick={props.goLive} type="button"><Radio />Go Live</button></div>
       </div>
     </section>
-    <TopEightPanel data={topEight} edit={() => setEditingTopEight(true)} openCreator={props.openCreator} />
+    {profile && <PublicTopEight creatorId={profile.id} isOwner />}
     <div className="profile-tabs" role="tablist">{(["posts", "media", "clips", "saved"] as ProfileTab[]).map((tab) => <button key={tab} role="tab" aria-selected={props.tab === tab} className={props.tab === tab ? "active" : ""} onClick={() => props.setTab(tab)} type="button">{{ posts: "Posts & Public Answers", media: "Media", clips: "Clips", saved: "Saved" }[tab]}</button>)}</div>
     {props.tab === "posts" && <PostList posts={props.posts} profile={profile} openLightbox={props.openLightbox} emptyAction={props.newPost} />}
     {props.tab === "media" && <MediaGrid posts={props.posts} openLightbox={props.openLightbox} />}
     {props.tab === "clips" && <ClipsGrid clips={props.clips} openLightbox={props.openLightbox} />}
     {props.tab === "saved" && <SavedContent openLightbox={props.openLightbox} />}
     {people && profile && <PeopleDialog profileId={profile.id} kind={people} close={() => setPeople(null)} openCreator={props.openCreator} toggleFollow={props.toggleFollow} notify={props.notify} />}
-    {editingTopEight && topEight && profile && <TopEightDialog ownerProfileId={profile.id} initial={topEight} close={() => setEditingTopEight(false)} save={(value) => { setTopEight(value); setEditingTopEight(false); }} notify={props.notify} />}
   </div>;
 }
 
@@ -124,24 +112,6 @@ function PeopleDialog({ profileId, kind, close, openCreator, toggleFollow, notif
     notify(person.followedByViewer ? "Unfollowed" : "Following");
   };
   return <Dialog title={kind === "followers" ? "Followers" : "Following"} close={close}><label className="people-dialog-search"><Search /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${kind}`} /></label><div className="people-dialog-list" aria-live="polite">{loading ? Array.from({ length: 4 }, (_, index) => <div className="people-skeleton" key={index} />) : error ? <Empty icon={<Shield />} title="Could not load people" body={error} action="Retry" onAction={() => setReload((value) => value + 1)} /> : page?.items.length ? <>{page.items.map((person) => <div className="people-row" key={person.id}><button type="button" onClick={() => { close(); openCreator(person.id); }}><Avatar name={person.displayName} /><span><strong>{person.displayName}{person.verified && <Check />}</strong><small>@{person.username}{person.mutualFollow ? " · Mutual" : ""}</small></span></button><button type="button" className={person.followedByViewer ? "following" : "gradient-cta"} onClick={() => void changeFollow(person)}>{person.followedByViewer ? "Following" : "Follow"}</button></div>)}{page.nextCursor && <button className="secondary-cta people-load-more" type="button" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load more"}</button>}</> : <Empty icon={<Users />} title={`No ${kind}`} body={query ? "Try another search." : `No ${kind} to show yet.`} />}</div></Dialog>;
-}
-
-function TopEightPanel({ data, edit, openCreator }: { data: TopEightResponse | null; edit: () => void; openCreator: (id: string) => void }) {
-  return <section className="top-eight-panel panel"><div className="section-title"><div><Sparkles /><h2>Top 8</h2></div><button type="button" onClick={edit}>{data?.members.length ? "Edit Top 8" : "Add people"}</button></div>{data?.members.length ? <div className="top-eight-grid">{data.members.map((member) => <button className="top-eight-card" type="button" key={member.user.id} onClick={() => openCreator(member.user.id)}><Avatar name={member.user.displayName} size="lg" /><strong>{member.user.displayName}{member.user.verified && <Check />}</strong><small>@{member.user.username}</small>{member.user.followedByViewer && <span>Following</span>}</button>)}</div> : <div className="top-eight-empty"><p>Choose the people you want to feature.</p><button className="secondary-cta" type="button" onClick={edit}>Add people</button></div>}</section>;
-}
-
-function TopEightDialog({ ownerProfileId, initial, close, save, notify }: { ownerProfileId: string; initial: TopEightResponse; close: () => void; save: (value: TopEightResponse) => void; notify: (value: string) => void }) {
-  const [selected, setSelected] = useState(initial.members.map((member) => member.user));
-  const [candidates, setCandidates] = useState<ProfileListUserResponse[]>([]);
-  const [query, setQuery] = useState("");
-  const [source, setSource] = useState<"search" | "following" | "followers">("search");
-  const [saving, setSaving] = useState(false);
-  const dirty = topEightChanged(initial.members.map((member) => member.user.id), selected.map((item) => item.id));
-  useEffect(() => { const controller = new AbortController(); const path = source === "search" ? `/api/v1/me/top-eight/candidates?q=${encodeURIComponent(query)}&limit=50` : `/api/v1/profiles/${ownerProfileId}/${source}?q=${encodeURIComponent(query)}&limit=50`; void apiClient.get<ProfileListPageResponse>(path, { signal: controller.signal }).then((page) => setCandidates(page.items)).catch(() => setCandidates([])); return () => controller.abort(); }, [ownerProfileId, query, source]);
-  const attemptClose = () => { if (!dirty || window.confirm("Discard your unsaved Top 8 changes?")) close(); };
-  const move = (index: number, offset: -1 | 1) => setSelected((items) => moveTopEightMember(items, index, offset));
-  const submit = async () => { setSaving(true); try { save(await apiClient.put<TopEightResponse>("/api/v1/me/top-eight", { version: initial.version, creatorIds: selected.map((item) => item.id) })); notify("Top 8 saved"); } catch (reason) { notify(reason instanceof ApiError ? reason.message : "Top 8 could not be saved"); } finally { setSaving(false); } };
-  return <Dialog title="Edit Top 8" close={attemptClose} className="top-eight-dialog"><div className="top-eight-selected">{selected.map((person, index) => <div className="top-eight-edit-row" key={person.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", String(index))} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { const from = Number(event.dataTransfer.getData("text/plain")); setSelected((items) => placeTopEightMember(items, from, index)); }}><span>{index + 1}</span><Avatar name={person.displayName} size="sm" /><strong>{person.displayName}</strong><button className="icon-button move-up" type="button" aria-label={`Move ${person.displayName} up`} disabled={index === 0} onClick={() => move(index, -1)}><ChevronDown /></button><button className="icon-button" type="button" aria-label={`Move ${person.displayName} down`} disabled={index === selected.length - 1} onClick={() => move(index, 1)}><ChevronDown /></button><button className="icon-button" type="button" aria-label={`Remove ${person.displayName}`} onClick={() => setSelected((items) => items.filter((item) => item.id !== person.id))}><X /></button></div>)}</div><div className="top-eight-source-tabs" role="tablist" aria-label="People source"><button type="button" role="tab" aria-selected={source === "search"} className={source === "search" ? "active" : ""} onClick={() => setSource("search")}>Search</button><button type="button" role="tab" aria-selected={source === "following"} className={source === "following" ? "active" : ""} onClick={() => setSource("following")}>Following</button><button type="button" role="tab" aria-selected={source === "followers"} className={source === "followers" ? "active" : ""} onClick={() => setSource("followers")}>Followers</button></div><label className="people-dialog-search"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search people" /></label><div className="top-eight-candidates">{candidates.filter((candidate) => !selected.some((item) => item.id === candidate.id)).map((candidate) => <button type="button" key={candidate.id} disabled={selected.length >= 8} onClick={() => setSelected((items) => [...items, candidate])}><Avatar name={candidate.displayName} size="sm" /><span><strong>{candidate.displayName}</strong><small>@{candidate.username}</small></span><Plus /></button>)}</div><div className="modal-footer"><button className="secondary-cta" type="button" onClick={attemptClose}>Cancel</button><button className="gradient-cta" type="button" onClick={() => void submit()} disabled={!dirty || saving}>{saving ? "Saving…" : "Save Top 8"}</button></div></Dialog>;
 }
 
 function SavedContent({ openLightbox }: { openLightbox: (url: string, title?: string) => void }) {

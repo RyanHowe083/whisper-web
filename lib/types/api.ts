@@ -253,9 +253,43 @@ export interface ProfileListPageResponse {
   nextCursor: string | null;
 }
 
-export interface TopEightResponse {
+export interface CreatorTopEightMemberResponse {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  position: number;
+  locked: boolean;
+  publicOptIn: boolean;
+  follower: boolean;
+  activeSupporter: boolean;
+  signalScore: number;
+  recommendationReason: string;
+}
+
+export interface CreatorTopEightResponse {
   version: number;
-  members: Array<{ position: number; user: ProfileListUserResponse }>;
+  publicEnabled: boolean;
+  monthlySuggestionsEnabled: boolean;
+  automaticRotationEnabled: boolean;
+  members: CreatorTopEightMemberResponse[];
+}
+
+export interface CreatorTopEightCandidateResponse extends Omit<CreatorTopEightMemberResponse, "position"> {
+  currentMember: boolean;
+  position: number | null;
+}
+
+export interface CreatorTopEightCandidatePageResponse {
+  items: CreatorTopEightCandidateResponse[];
+  nextCursor: string | null;
+}
+
+export interface PublicCreatorTopEightMemberResponse {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  position: number;
+  creatorProfileId: string | null;
 }
 
 export interface InboxUnreadCountsResponse {
