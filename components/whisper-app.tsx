@@ -18,6 +18,7 @@ import {
   Image as ImageIcon,
   Inbox,
   Lock,
+  LogOut,
   MessageCircle,
   MoreHorizontal,
   Pause,
@@ -27,7 +28,6 @@ import {
   Repeat2,
   Search,
   Send,
-  Settings,
   Share2,
   Shield,
   SlidersHorizontal,
@@ -38,10 +38,12 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
-import type { ClipResponse, CreatorProfileResponse, CreatorSearchResponse, DirectMessageResponse, LiveSessionResponse, NotificationResponse, PostResponse, ReplyResponse } from "@/lib/types/api";
+import type { ClipResponse, CreatorProfileResponse, CreatorSearchResponse, DirectMessageResponse, FeedItemResponse, FeedPageResponse, GifSearchItemResponse, InboxUnreadCountsResponse, LiveSessionResponse, NotificationResponse, PostResponse, ReplyMediaUploadResponse, ReplyResponse } from "@/lib/types/api";
 import type { Audience, InboxTab, Modal, View } from "@/lib/ui-types";
+import AfterglowProfileView from "@/components/profile/AfterglowProfileView";
+import { logout } from "@/lib/identity/auth";
 
 interface PostInteractionResponse {
   postId: string;
@@ -97,9 +99,8 @@ export default function WhisperApp() {
   const [inboxTab, setInboxTab] = useState<InboxTab>("activity");
   const [selectedReplyIndex, setSelectedReplyIndex] = useState(0);
   const [selectedDirectMessageId, setSelectedDirectMessageId] = useState<string | null>(null);
-  const [profileTab, setProfileTab] = useState<"posts" | "media" | "clips">("posts");
+  const [profileTab, setProfileTab] = useState<"posts" | "media" | "clips" | "saved">("posts");
   const [posts, setPosts] = useState<PostResponse[]>([]);
-  const [threadPost, setThreadPost] = useState<PostResponse | null>(null);
   const [profile, setProfile] = useState<CreatorProfileResponse | null>(null);
   const [creatorDirectory, setCreatorDirectory] = useState<CreatorSearchResponse[]>([]);
   const [postMedia, setPostMedia] = useState<File | null>(null);
@@ -111,6 +112,11 @@ export default function WhisperApp() {
   const [publishedClips, setPublishedClips] = useState<ClipResponse[]>([]);
   const [lightbox, setLightbox] = useState<{ url: string; title?: string } | null>(null);
   const [selectedNotification, setSelectedNotification] = useState<{ title: string; body: string; kind: "activity" | "system" } | null>(null);
+  const [feedPages, setFeedPages] = useState<Record<"for-you" | "following", FeedPageResponse | null>>({ "for-you": null, following: null });
+  const [feedLoading, setFeedLoading] = useState(false);
+  const [feedError, setFeedError] = useState("");
+  const [feedReloadKey, setFeedReloadKey] = useState(0);
+  const [unreadCounts, setUnreadCounts] = useState<InboxUnreadCountsResponse>({ activity: 0, justForYou: 0, system: 0, total: 0 });
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -118,6 +124,7 @@ export default function WhisperApp() {
     if (requestedView === "home" || requestedView === "explore" || requestedView === "clips" || requestedView === "inbox" || requestedView === "profile") setView(requestedView);
     const requestedInboxTab = params.get("tab");
     if (requestedInboxTab === "activity" || requestedInboxTab === "messages" || requestedInboxTab === "private" || requestedInboxTab === "system") setInboxTab(requestedInboxTab);
+    if (params.get("feed") === "following") setFeedTab("following");
     if (params.get("compose") === "1") setModal("create");
   }, []);
 
@@ -131,12 +138,13 @@ export default function WhisperApp() {
         setCreatorDirectory(directory);
         setLiveSessions(activeLive);
         setFollowed(new Set(directory.filter((creator) => creator.followedByCurrentUser).map((creator) => creator.creatorId)));
-        const [ownProfile, ownPosts, justForYou, activity, messages] = await Promise.all([
+        const [ownProfile, ownPosts, justForYou, activity, messages, counts] = await Promise.all([
           apiClient.get<CreatorProfileResponse>("/api/creator/profile"),
           apiClient.get<PostResponse[]>("/api/creator/posts"),
           apiClient.get<ReplyResponse[]>("/api/v1/inbox/just-for-you"),
           apiClient.get<NotificationResponse[]>("/api/fan/notifications"),
           apiClient.get<DirectMessageResponse[]>("/api/messages/all"),
+          apiClient.get<InboxUnreadCountsResponse>("/api/v1/inbox/unread-counts"),
         ]);
         setProfile(ownProfile);
         const publishedPosts = ownPosts
@@ -148,6 +156,7 @@ export default function WhisperApp() {
         setPrivateReplies(justForYou);
         setNotifications(activity);
         setDirectMessages(messages);
+        setUnreadCounts(counts);
         setSelectedDirectMessageId((current) => current ?? messages[0]?.id ?? null);
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 401)) setToast(errorMessage(error));
@@ -157,6 +166,21 @@ export default function WhisperApp() {
     window.addEventListener("storage", load);
     return () => window.removeEventListener("storage", load);
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setFeedLoading(true);
+    setFeedError("");
+    void apiClient.get<FeedPageResponse>(`/api/v1/feed?scope=${feedTab}&limit=20`, { signal: controller.signal })
+      .then((page) => setFeedPages((current) => ({ ...current, [feedTab]: page })))
+      .catch((error) => {
+        if (!controller.signal.aborted) setFeedError(errorMessage(error));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setFeedLoading(false);
+      });
+    return () => controller.abort();
+  }, [feedTab, followed, feedReloadKey]);
 
   useEffect(() => {
     if (!toast) return;
@@ -184,7 +208,7 @@ export default function WhisperApp() {
     setModal("lightbox");
   }
 
-  async function openNotification(item: NotificationResponse) {
+  async function openNotification(item: NotificationResponse, section: "activity" | "system" = "activity") {
     if (item.relatedEntityType === "DIRECT_MESSAGE" && item.relatedEntityId) {
       let messages = directMessages;
       if (!messages.some((message) => message.id === item.relatedEntityId)) {
@@ -205,18 +229,30 @@ export default function WhisperApp() {
       setInboxTab("messages");
       navigate("inbox");
     } else {
-      setSelectedNotification({ title: item.title, body: item.body ?? "", kind: "activity" });
+      setSelectedNotification({ title: item.title, body: item.body ?? "", kind: section });
       setModal("inbox-item");
     }
     if (!item.read) {
-      void apiClient.post(`/api/fan/notifications/${item.id}/read`).then(() => {
+      void apiClient.post<InboxUnreadCountsResponse>(`/api/v1/inbox/${section}/${item.id}/read`).then((counts) => {
         setNotifications((current) => current.map((notification) => notification.id === item.id ? { ...notification, read: true } : notification));
+        setUnreadCounts(counts);
       }).catch(() => {});
     }
   }
 
   function openLiveStudio() {
     window.location.assign("/creator/live");
+  }
+
+  async function signOut() {
+    if (!window.confirm("Sign out of Afterglow?")) return;
+    await logout();
+    setPosts([]);
+    setPrivateReplies([]);
+    setDirectMessages([]);
+    setNotifications([]);
+    setFeedPages({ "for-you": null, following: null });
+    window.location.replace("/login");
   }
 
   async function publishPost() {
@@ -251,8 +287,12 @@ export default function WhisperApp() {
         if (next.has(creatorId)) next.delete(creatorId); else next.add(creatorId);
         return next;
       });
+      setFeedPages({ "for-you": null, following: null });
+      void apiClient.get<CreatorProfileResponse>("/api/creator/profile").then(setProfile).catch(() => undefined);
+      return true;
     } catch (error) {
       setToast(errorMessage(error));
+      return false;
     }
   }
 
@@ -264,7 +304,7 @@ export default function WhisperApp() {
           <NavButton view="home" active={view === "home"} icon={<Home />} label="Home" onClick={navigate} />
           <NavButton view="explore" active={view === "explore"} icon={<Compass />} label="Explore" onClick={navigate} />
           <NavButton view="clips" active={view === "clips"} icon={<Clapperboard />} label="Clips" onClick={navigate} />
-          <NavButton view="inbox" active={view === "inbox"} icon={<Inbox />} label="Inbox" onClick={navigate} badge />
+          <NavButton view="inbox" active={view === "inbox"} icon={<Inbox />} label="Inbox" onClick={navigate} badge={unreadCounts.total > 0} />
           <NavButton view="profile" active={view === "profile"} icon={<CircleUserRound />} label="Profile" onClick={navigate} />
         </nav>
         <div className="top-actions">
@@ -275,6 +315,7 @@ export default function WhisperApp() {
           </label>
           <IconButton label="Notifications" className="notification-button" onClick={() => { navigate("inbox"); setInboxTab("activity"); }}><Bell /><i /></IconButton>
           <button className="top-avatar" onClick={() => navigate("profile")} aria-label="Open profile" type="button"><Avatar index={0} size="md" /></button>
+          <IconButton label="Sign out" onClick={() => void signOut()}><LogOut /></IconButton>
         </div>
       </header>
 
@@ -283,6 +324,7 @@ export default function WhisperApp() {
         <div>
           <IconButton label="Create post" onClick={() => setModal("create")}><Plus /></IconButton>
           <IconButton label="Notifications" className="notification-button" onClick={() => navigate("inbox")}><Bell /><i /></IconButton>
+          <IconButton label="Sign out" onClick={() => void signOut()}><LogOut /></IconButton>
         </div>
       </header>
 
@@ -303,13 +345,15 @@ export default function WhisperApp() {
               <span>Share a moment...</span>
               <ImageIcon />
             </button>
-            {feedTab === "following" && followed.size === 0 ? (
+            {feedLoading && !feedPages[feedTab] ? <div className="feed-loading" role="status">Loading {feedTab === "following" ? "Following" : "For You"}…</div> : feedError ? (
+              <EmptyState icon={<Shield />} title="Feed unavailable" body={feedError} action="Retry" onAction={() => { setFeedPages((current) => ({ ...current, [feedTab]: null })); setFeedReloadKey((current) => current + 1); }} />
+            ) : feedTab === "following" && (feedPages.following?.items.length ?? 0) === 0 ? (
               <EmptyState icon={<UserPlus />} title="Your following feed is quiet" body="Follow a few creators to make this space yours." action="Explore creators" onAction={() => navigate("explore")} />
-            ) : posts.length === 0 ? (
-              <EmptyState icon={<Plus />} title="No posts yet" body="Create your first post to share it here." action="Create post" onAction={() => setModal("create")} />
+            ) : (feedPages[feedTab]?.items.length ?? 0) === 0 ? (
+              <EmptyState icon={<Plus />} title="Nothing to show yet" body="Published posts and Public Answers will appear here." />
             ) : (
               <div className="feed-post-list">
-                {posts.map((post) => <PostCard key={post.id} post={post} creatorName={profile?.displayName ?? "Creator"} onMedia={() => post.mediaUrl && openLightbox(post.mediaUrl, post.title)} onThread={() => { setThreadPost(post); setModal("thread"); }} notify={setToast} />)}
+                {feedPages[feedTab]?.items.map((item) => <FeedItemCard key={`${item.itemType}-${item.itemId}`} item={item} notify={setToast} openLightbox={openLightbox} />)}
               </div>
             )}
           </main>
@@ -320,8 +364,8 @@ export default function WhisperApp() {
           <PageHeader title={currentTitle} subtitle={{ explore: "Find the people and moments shaping tonight.", clips: "Small moments worth replaying.", inbox: "Everything people sent your way.", profile: "Your corner of Afterglow.", home: "" }[view]} onCreate={() => setModal("create")} />
           {view === "explore" && <ExploreView query={search} setQuery={setSearch} followed={followed} toggleFollow={toggleFollow} navigate={navigate} directory={creatorDirectory} openCreator={openCreatorProfile} liveSessions={liveSessions} />}
           {view === "clips" && <ClipsView clips={publishedClips} playing={playing} setPlaying={setPlaying} openEditor={() => window.location.assign("/host/clips")} openLightbox={openLightbox} />}
-          {view === "inbox" && <InboxView tab={inboxTab} setTab={setInboxTab} selectedReply={selectedReplyIndex} setSelectedReply={setSelectedReplyIndex} selectedMessageId={selectedDirectMessageId} setSelectedMessageId={setSelectedDirectMessageId} openAnswer={() => setModal("public-answer")} notify={setToast} replies={privateReplies} messages={directMessages} setMessages={setDirectMessages} notifications={notifications} openNotification={openNotification} creatorId={profile?.id ?? null} />}
-          {view === "profile" && <ProfileView tab={profileTab} setTab={setProfileTab} openSettings={() => window.location.assign("/creator/profile")} editProfile={() => setModal("edit-profile")} newPost={() => setModal("create")} goLive={openLiveStudio} profile={profile} posts={posts} clips={publishedClips} followingCreators={creatorDirectory.filter((creator) => followed.has(creator.creatorId))} toggleFollow={toggleFollow} openCreator={openCreatorProfile} openLightbox={openLightbox} />}
+          {view === "inbox" && <InboxView tab={inboxTab} setTab={setInboxTab} selectedReply={selectedReplyIndex} setSelectedReply={setSelectedReplyIndex} selectedMessageId={selectedDirectMessageId} setSelectedMessageId={setSelectedDirectMessageId} openAnswer={() => setModal("public-answer")} notify={setToast} replies={privateReplies} setReplies={setPrivateReplies} messages={directMessages} setMessages={setDirectMessages} notifications={notifications} openNotification={openNotification} creatorId={profile?.id ?? null} counts={unreadCounts} setCounts={setUnreadCounts} />}
+          {view === "profile" && <AfterglowProfileView tab={profileTab} setTab={setProfileTab} openSettings={() => window.location.assign("/creator/profile")} editProfile={() => setModal("edit-profile")} newPost={() => setModal("create")} goLive={openLiveStudio} profile={profile} posts={posts} clips={publishedClips} toggleFollow={toggleFollow} openCreator={openCreatorProfile} openLightbox={openLightbox} notify={setToast} />}
         </main>
       )}
 
@@ -331,11 +375,11 @@ export default function WhisperApp() {
         <NavButton view="home" active={view === "home"} icon={<Home />} label="Home" onClick={navigate} />
         <NavButton view="explore" active={view === "explore"} icon={<Compass />} label="Explore" onClick={navigate} />
         <NavButton view="clips" active={view === "clips"} icon={<Clapperboard />} label="Clips" onClick={navigate} />
-        <NavButton view="inbox" active={view === "inbox"} icon={<Inbox />} label="Inbox" onClick={navigate} badge />
+        <NavButton view="inbox" active={view === "inbox"} icon={<Inbox />} label="Inbox" onClick={navigate} badge={unreadCounts.total > 0} />
         <NavButton view="profile" active={view === "profile"} icon={<CircleUserRound />} label="Profile" onClick={navigate} />
       </nav>
 
-      {modal && <ModalLayer modal={modal} close={() => setModal(null)} postDraft={postDraft} setPostDraft={setPostDraft} publishPost={() => void publishPost()} notify={setToast} selectedReply={privateReplies[selectedReplyIndex] ?? null} media={postMedia} setMedia={setPostMedia} busy={busy} profile={profile} setProfile={setProfile} threadPost={threadPost} lightbox={lightbox} selectedNotification={selectedNotification} />}
+      {modal && <ModalLayer modal={modal} close={() => setModal(null)} postDraft={postDraft} setPostDraft={setPostDraft} publishPost={() => void publishPost()} notify={setToast} selectedReply={privateReplies[selectedReplyIndex] ?? null} media={postMedia} setMedia={setPostMedia} busy={busy} profile={profile} setProfile={setProfile} lightbox={lightbox} selectedNotification={selectedNotification} />}
       {toast && <div className="toast" role="status"><Check />{toast}</div>}
     </div>
   );
@@ -395,6 +439,23 @@ function DiscoveryRail({ navigate, followed, toggleFollow, directory, openCreato
   );
 }
 
+function FeedItemCard({ item, notify, openLightbox }: { item: FeedItemResponse; notify: (text: string) => void; openLightbox: (url: string, title?: string) => void }) {
+  if (item.itemType === "CREATOR_POST" || item.itemType === "PROMOTED_POST") {
+    const post: PostResponse = {
+      id: item.itemId,
+      creatorId: item.creatorId,
+      title: item.title ?? "Post",
+      content: item.previewText ?? "",
+      mediaUrl: item.mediaPreviewUrl,
+      published: true,
+      createdAt: item.createdAt,
+      publishedAt: item.createdAt,
+    };
+    return <PostCard post={post} creatorName={item.creatorDisplayName ?? "Creator"} onMedia={() => item.mediaPreviewUrl && openLightbox(item.mediaPreviewUrl, item.title ?? undefined)} onThread={() => item.destinationUrl && window.location.assign(item.destinationUrl)} notify={notify} />;
+  }
+  return <article className="post-card public-answer-card"><header className="post-author"><button type="button" className="author-button" onClick={() => window.location.assign(`/c/${item.creatorId}`)}><span className="avatar-ring"><Avatar size="lg" /></span><span><strong>{item.creatorDisplayName ?? "Creator"}</strong><small>{new Date(item.createdAt).toLocaleDateString()} · Public Answer</small></span></button></header><span className="eyebrow">{item.itemType === "LIVE_SESSION" ? "Live now" : "Public Answer"}</span><h2>{item.title}</h2><p>{item.previewText}</p><button className="secondary-cta" type="button" onClick={() => item.destinationUrl && window.location.assign(item.destinationUrl)}>{item.actionLabel ?? "Open"}</button></article>;
+}
+
 function PostCard({ post, creatorName, onMedia, onThread, notify }: { post: PostResponse; creatorName: string; onMedia: () => void; onThread: () => void; notify: (text: string) => void }) {
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -408,6 +469,12 @@ function PostCard({ post, creatorName, onMedia, onThread, notify }: { post: Post
   const [allowPublicAnswer, setAllowPublicAnswer] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [replying, setReplying] = useState(false);
+  const [replyMedia, setReplyMedia] = useState<ReplyMediaUploadResponse[]>([]);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [gif, setGif] = useState<GifSearchItemResponse | null>(null);
+  const [gifOpen, setGifOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const replyRef = useRef<HTMLTextAreaElement>(null);
   const isVideo = Boolean(post.mediaUrl?.match(/\.(mp4|webm|mov|ogg)(\?|$)/i));
 
   useEffect(() => {
@@ -451,14 +518,57 @@ function PostCard({ post, creatorName, onMedia, onThread, notify }: { post: Post
         visibility: audience === "public" ? "PUBLIC" : "CREATOR_ONLY",
         anonymousToCreator: audience === "private" && anonymous,
         allowPublicAnswer: audience === "private" && allowPublicAnswer,
+        mediaIds: replyMedia.map((item) => item.mediaId),
+        gifUrl: gif?.mediaUrl ?? null,
       });
       if (audience === "public") setReplyCount((count) => count + 1);
       setReply("");
+      setReplyMedia([]);
+      setGif(null);
       notify(audience === "public" ? "Reply published" : `Sent privately to ${creatorName}`);
     } catch (error) {
       notify(error instanceof ApiError ? error.message : "The reply could not be sent");
     } finally {
       setReplying(false);
+    }
+  };
+
+  const uploadImages = async (files: FileList | null) => {
+    if (!files?.length) return;
+    if (replyMedia.length + files.length > 4) return notify("You can attach up to four images");
+    setUploadingMedia(true);
+    try {
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) throw new Error("Choose images smaller than 10 MB");
+        const uploaded = await apiClient.upload<ReplyMediaUploadResponse>("/api/v1/reply-media", file);
+        setReplyMedia((items) => [...items, uploaded]);
+      }
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Image upload failed");
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
+  const insertEmoji = (emoji: string) => {
+    const input = replyRef.current;
+    const start = input?.selectionStart ?? reply.length;
+    const end = input?.selectionEnd ?? start;
+    setReply(`${reply.slice(0, start)}${emoji}${reply.slice(end)}`);
+    setEmojiOpen(false);
+    window.requestAnimationFrame(() => { input?.focus(); input?.setSelectionRange(start + emoji.length, start + emoji.length); });
+  };
+
+  const share = async () => {
+    const url = `${window.location.origin}/c/${post.creatorId}/p/${post.id}`;
+    const nativeShare = typeof navigator.share === "function";
+    try {
+      if (nativeShare) await navigator.share({ title: post.title, url });
+      else await navigator.clipboard.writeText(url);
+      notify(nativeShare ? "Share sheet opened" : "Post link copied");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      notify("The post link could not be shared");
     }
   };
 
@@ -478,20 +588,44 @@ function PostCard({ post, creatorName, onMedia, onThread, notify }: { post: Post
         <button type="button" onClick={onThread}><MessageCircle /> <span>{formatCount(replyCount)}</span></button>
         <button type="button" className={reposted ? "reposted" : ""} onClick={() => void toggleInteraction("reposts", reposted)} aria-pressed={reposted}><Repeat2 /> <span>{formatCount(repostCount)}</span></button>
         <button type="button" className={saved ? "saved" : ""} onClick={() => void toggleInteraction("bookmarks", saved)} aria-label="Save post" aria-pressed={saved}><Bookmark /></button>
-        <button type="button" className="share-action" onClick={() => notify("Share link copied")} aria-label="Share post"><Share2 /></button>
+        <button type="button" className="share-action" onClick={() => void share()} aria-label="Share post"><Share2 /></button>
       </div>
       <form className="reply-composer" onSubmit={submitReply}>
-        <div className="reply-input-row"><Avatar index={0} size="md" /><label><span className="sr-only">Reply to {creatorName}</span><textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder={`Reply to ${creatorName}...`} rows={2} /></label></div>
+        <div className="reply-input-row"><Avatar index={0} size="md" /><label><span className="sr-only">Reply to {creatorName}</span><textarea ref={replyRef} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={`Reply to ${creatorName}...`} rows={2} /></label></div>
+        {(replyMedia.length > 0 || gif) && <div className="reply-media-preview">{replyMedia.map((item) => <span key={item.mediaId}><img src={item.url} alt="Reply attachment preview" /><button type="button" onClick={() => setReplyMedia((items) => items.filter((media) => media.mediaId !== item.mediaId))} aria-label="Remove image"><X /></button></span>)}{gif && <span><img src={gif.previewUrl} alt={gif.title} /><button type="button" onClick={() => setGif(null)} aria-label="Remove GIF"><X /></button></span>}</div>}
         <fieldset className="audience-fieldset">
           <legend>Who can see this reply?</legend>
           <button type="button" className={audience === "public" ? "selected" : ""} onClick={() => setAudience("public")} role="radio" aria-checked={audience === "public"}><Globe2 /><span><strong>Public</strong><small>Everyone can see</small></span><i /></button>
           <button type="button" className={audience === "private" ? "selected" : ""} onClick={() => setAudience("private")} role="radio" aria-checked={audience === "private"}><Lock /><span><strong>Just {creatorName}</strong><small>Only the creator sees it</small></span><i /></button>
         </fieldset>
         {audience === "private" && <div className="private-options"><label><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />Send anonymously</label><label><input type="checkbox" checked={allowPublicAnswer} onChange={(e) => setAllowPublicAnswer(e.target.checked)} />Allow an anonymous Public Answer</label></div>}
-        <div className="composer-tools"><div><IconButton label="Add photo"><ImageIcon /></IconButton><button type="button" className="gif-button" aria-label="Add GIF">GIF</button><IconButton label="Add emoji"><Smile /></IconButton></div><button className="gradient-cta" type="submit" disabled={!reply.trim() || replying}>{replying ? "Sending…" : "Reply"}</button></div>
+        <div className="composer-tools"><div><label className="icon-button" aria-label="Add photos"><ImageIcon /><input className="sr-only" type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple onChange={(event) => void uploadImages(event.target.files)} /></label><button type="button" className="gif-button" aria-label="Add GIF" onClick={() => setGifOpen((value) => !value)}>GIF</button><IconButton label="Add emoji" onClick={() => setEmojiOpen((value) => !value)}><Smile /></IconButton></div><button className="gradient-cta" type="submit" disabled={!reply.trim() || replying || uploadingMedia}>{replying ? "Sending…" : uploadingMedia ? "Uploading…" : "Reply"}</button></div>
+        {emojiOpen && <div className="emoji-picker" role="dialog" aria-label="Choose emoji">{["❤️", "✨", "👏", "😂", "🔥", "🎉", "💜", "🙌", "😊", "🤯", "🌙", "🎨"].map((emoji) => <button type="button" key={emoji} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
+        {gifOpen && <GifPicker select={(item) => { setGif(item); setGifOpen(false); }} />}
       </form>
     </article>
   );
+}
+
+function GifPicker({ select }: { select: (item: GifSearchItemResponse) => void }) {
+  const [query, setQuery] = useState("");
+  const [items, setItems] = useState<GifSearchItemResponse[]>([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError("");
+      void apiClient.get<GifSearchItemResponse[]>(`/api/v1/gifs?q=${encodeURIComponent(query)}`, { signal: controller.signal }).then(setItems).catch((reason) => {
+        if (!controller.signal.aborted) setError(reason instanceof ApiError ? reason.message : "GIFs could not be loaded");
+      }).finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    }, 250);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [query]);
+  return <div className="gif-picker" role="dialog" aria-label="Choose a GIF"><label><Search /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search GIFs" /></label>{loading ? <p role="status">Loading GIFs…</p> : error ? <p role="alert">{error}</p> : items.length ? <div>{items.map((item) => <button type="button" key={item.id} onClick={() => select(item)}><img src={item.previewUrl} alt={item.title} loading="lazy" /></button>)}</div> : <p>No GIFs found.</p>}</div>;
 }
 
 function PageHeader({ title, subtitle, onCreate }: { title: string; subtitle: string; onCreate: () => void }) {
@@ -519,20 +653,34 @@ function ClipsView({ clips, playing, setPlaying, openEditor, openLightbox }: { c
   );
 }
 
-function InboxView({ tab, setTab, selectedReply, setSelectedReply, selectedMessageId, setSelectedMessageId, openAnswer, notify, replies, messages, setMessages, notifications, openNotification, creatorId }: { tab: InboxTab; setTab: (v: InboxTab) => void; selectedReply: number; setSelectedReply: (v: number) => void; selectedMessageId: string | null; setSelectedMessageId: (id: string | null) => void; openAnswer: () => void; notify: (t: string) => void; replies: ReplyResponse[]; messages: DirectMessageResponse[]; setMessages: (messages: DirectMessageResponse[] | ((current: DirectMessageResponse[]) => DirectMessageResponse[])) => void; notifications: NotificationResponse[]; openNotification: (item: NotificationResponse) => void; creatorId: string | null }) {
+function InboxView({ tab, setTab, selectedReply, setSelectedReply, selectedMessageId, setSelectedMessageId, openAnswer, notify, replies, setReplies, messages, setMessages, notifications, openNotification, creatorId, counts, setCounts }: { tab: InboxTab; setTab: (v: InboxTab) => void; selectedReply: number; setSelectedReply: (v: number) => void; selectedMessageId: string | null; setSelectedMessageId: (id: string | null) => void; openAnswer: () => void; notify: (t: string) => void; replies: ReplyResponse[]; setReplies: (replies: ReplyResponse[] | ((current: ReplyResponse[]) => ReplyResponse[])) => void; messages: DirectMessageResponse[]; setMessages: (messages: DirectMessageResponse[] | ((current: DirectMessageResponse[]) => DirectMessageResponse[])) => void; notifications: NotificationResponse[]; openNotification: (item: NotificationResponse, section?: "activity" | "system") => void; creatorId: string | null; counts: InboxUnreadCountsResponse; setCounts: (counts: InboxUnreadCountsResponse) => void }) {
   const activeReply = replies[selectedReply] ?? null;
   const unreadMessages = messages.filter((message) => message.recipientCreatorId === creatorId && !message.read).length;
-  const systemItems: { title: string; body: string }[] = [
-    { title: "Two-factor authentication is available", body: "Protect your account with an extra security step." },
-    { title: "Your weekly creator recap is ready", body: "See what resonated with your audience." },
-  ];
+  const systemTypes = new Set(["ENTITLEMENT_GRANTED", "ENTITLEMENT_REVOKED", "MODERATION_ACTION", "CLIPPER_PERMISSION_GRANTED", "CLIPPER_PERMISSION_REVOKED"]);
+  const activityItems = notifications.filter((item) => item.type !== "CREATOR_ONLY_REPLY" && !systemTypes.has(item.type));
+  const systemItems = notifications.filter((item) => systemTypes.has(item.type));
+  const selectReply = (index: number) => {
+    setSelectedReply(index);
+  };
+  useEffect(() => {
+    if (tab !== "private" || !activeReply || activeReply.read) return;
+    let cancelled = false;
+    void apiClient.post<InboxUnreadCountsResponse>(`/api/v1/inbox/just-for-you/${activeReply.id}/read`).then((updated) => {
+      if (cancelled) return;
+      setReplies((current) => current.map((reply) => reply.id === activeReply.id ? { ...reply, read: true } : reply));
+      setCounts(updated);
+    }).catch((error) => {
+      if (!cancelled) notify(error instanceof ApiError ? error.message : "Unread state could not be updated");
+    });
+    return () => { cancelled = true; };
+  }, [activeReply, notify, setCounts, setReplies, tab]);
   return (
     <div className="inbox-shell panel">
-      <div className="inbox-tabs" role="tablist"><button className={tab === "activity" ? "active" : ""} type="button" onClick={() => setTab("activity")}>Activity {notifications.some((item) => !item.read) && <i>{notifications.filter((item) => !item.read).length}</i>}</button><button className={tab === "messages" ? "active" : ""} type="button" onClick={() => setTab("messages")}>Messages {unreadMessages > 0 && <i>{unreadMessages}</i>}</button><button className={tab === "private" ? "active" : ""} type="button" onClick={() => setTab("private")}>Just for You {replies.length > 0 && <i>{replies.length}</i>}</button><button className={tab === "system" ? "active" : ""} type="button" onClick={() => setTab("system")}>System</button></div>
-      {tab === "activity" && <div className="activity-list">{notifications.length ? notifications.map((item, index) => <button type="button" key={item.id} onClick={() => void openNotification(item)}><Avatar index={index} size="md" /><span><strong>{item.title}</strong><small>{item.body}</small></span><ChevronDown /></button>) : <EmptyState icon={<Bell />} title="No activity yet" body="New replies, follows, and live events will appear here." />}</div>}
+      <div className="inbox-tabs" role="tablist"><button className={tab === "activity" ? "active" : ""} type="button" onClick={() => setTab("activity")}>Activity {counts.activity > 0 && <i>{counts.activity}</i>}</button><button className={tab === "messages" ? "active" : ""} type="button" onClick={() => setTab("messages")}>Messages {unreadMessages > 0 && <i>{unreadMessages}</i>}</button><button className={tab === "private" ? "active" : ""} type="button" onClick={() => setTab("private")}>Just for You {counts.justForYou > 0 && <i>{counts.justForYou}</i>}</button><button className={tab === "system" ? "active" : ""} type="button" onClick={() => setTab("system")}>System {counts.system > 0 && <i>{counts.system}</i>}</button></div>
+      {tab === "activity" && <div className="activity-list">{activityItems.length ? activityItems.map((item, index) => <button type="button" key={item.id} onClick={() => void openNotification(item)}><Avatar index={index} size="md" /><span><strong>{item.title}</strong><small>{item.body}</small></span><ChevronDown /></button>) : <EmptyState icon={<Bell />} title="No activity yet" body="New replies, follows, and live events will appear here." />}</div>}
       {tab === "messages" && <DirectMessagesView messages={messages} setMessages={setMessages} selectedMessageId={selectedMessageId} setSelectedMessageId={setSelectedMessageId} creatorId={creatorId} notify={notify} />}
-      {tab === "system" && <div className="activity-list">{systemItems.map((item) => <button key={item.title} type="button" onClick={() => notify(item.body)}><span className="system-icon"><Shield /></span><span><strong>{item.title}</strong><small>{item.body}</small></span><ChevronDown /></button>)}</div>}
-      {tab === "private" && (activeReply ? <div className="private-inbox"><div className="message-list">{replies.map((item, index) => <button type="button" key={item.id} className={selectedReply === index ? "active" : ""} onClick={() => setSelectedReply(index)}><Avatar index={index} size="md" /><span><strong>{item.anonymous ? "Anonymous" : item.sender?.displayName ?? "Reply"}</strong><small>{item.text}</small></span></button>)}</div><section className="message-detail"><div className="message-detail-head"><Avatar index={selectedReply} size="lg" /><div><span className="eyebrow">Just for You</span><h2>{activeReply.anonymous ? "Anonymous" : activeReply.sender?.displayName ?? "Reply"}</h2><small>Visible only to you and the sender</small></div><IconButton label="Message options"><Ellipsis /></IconButton></div><div className="message-bubble">{activeReply.text}</div>{activeReply.allowPublicAnswer && <div className="answer-note"><Sparkles /><span><strong>This sender allowed a Public Answer</strong><small>You can share selected text without revealing who sent it.</small></span><button type="button" onClick={openAnswer}>Create Public Answer</button></div>}</section></div> : <EmptyState icon={<Lock />} title="Nothing in Just for You" body="Creator-only replies will appear here." />)}
+      {tab === "system" && <div className="activity-list">{systemItems.length ? systemItems.map((item) => <button key={item.id} type="button" onClick={() => void openNotification(item, "system")}><span className="system-icon"><Shield /></span><span><strong>{item.title}</strong><small>{item.body}</small></span><ChevronDown /></button>) : <EmptyState icon={<Shield />} title="No system messages" body="Account and moderation updates will appear here." />}</div>}
+      {tab === "private" && (activeReply ? <div className="private-inbox"><div className="message-list">{replies.map((item, index) => <button type="button" key={item.id} className={selectedReply === index ? "active" : ""} onClick={() => selectReply(index)}><Avatar index={index} size="md" /><span><strong>{item.anonymous ? "Anonymous" : item.sender?.displayName ?? "Reply"}{!item.read && <i />}</strong><small>{item.text}</small></span></button>)}</div><section className="message-detail"><div className="message-detail-head"><Avatar index={selectedReply} size="lg" /><div><span className="eyebrow">Just for You</span><h2>{activeReply.anonymous ? "Anonymous" : activeReply.sender?.displayName ?? "Reply"}</h2><small>Visible only to you and the sender</small></div><IconButton label="Message options"><Ellipsis /></IconButton></div><div className="message-bubble">{activeReply.text}</div>{activeReply.publicAnswerId ? <div className="answer-note"><Sparkles /><span><strong>Answered publicly</strong><small>The private sender remains hidden.</small></span><button type="button" onClick={() => window.location.assign(`/public-answers/${activeReply.publicAnswerId}`)}>View Public Answer</button></div> : activeReply.allowPublicAnswer && <div className="answer-note"><Sparkles /><span><strong>This sender allowed a Public Answer</strong><small>You can share selected text without revealing who sent it.</small></span><button type="button" onClick={openAnswer}>Create Public Answer</button></div>}</section></div> : <EmptyState icon={<Lock />} title="Nothing in Just for You" body="Creator-only replies will appear here." />)}
     </div>
   );
 }
@@ -595,24 +743,6 @@ function DirectMessagesView({ messages, setMessages, selectedMessageId, setSelec
   return <div className="private-inbox"><div className="message-list">{conversations.map((conversation, index) => <button type="button" key={conversation.otherUserId ?? conversation.message.id} className={conversation.otherUserId === otherUserId ? "active" : ""} onClick={() => setSelectedMessageId(conversation.message.id)}><Avatar index={index} size="md" /><span><strong>{conversation.displayName}{conversation.unread && <i />}</strong><small>{conversation.message.message}</small></span></button>)}</div><section className="message-detail"><div className="message-detail-head"><Avatar index={Math.max(conversations.findIndex((conversation) => conversation.otherUserId === otherUserId), 0)} size="lg" /><div><span className="eyebrow">Messages</span><h2>{otherDisplayName ?? "Message"}</h2><small>Private conversation</small></div><IconButton label="Message options"><Ellipsis /></IconButton></div><div className="message-thread" aria-live="polite">{threadMessages.map((message) => { const incoming = message.recipientCreatorId === creatorId; return <div className={`message-bubble ${incoming ? "incoming" : "outgoing"}`} key={message.id}><span>{message.message}</span><time>{new Date(message.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time></div>; })}</div><form className="message-reply" onSubmit={sendReply}><input value={reply} onChange={(event) => setReply(event.target.value)} placeholder={`Reply to ${otherDisplayName ?? "this person"}...`} /><button className="gradient-cta" type="submit" disabled={!reply.trim() || sending}><Send /></button></form></section></div>;
 }
 
-function ProfileView({ tab, setTab, openSettings, editProfile, newPost, goLive, profile, posts, clips, followingCreators, toggleFollow, openCreator, openLightbox }: { tab: "posts" | "media" | "clips"; setTab: (v: "posts" | "media" | "clips") => void; openSettings: () => void; editProfile: () => void; newPost: () => void; goLive: () => void; profile: CreatorProfileResponse | null; posts: PostResponse[]; clips: ClipResponse[]; followingCreators: CreatorSearchResponse[]; toggleFollow: (creatorId: string) => void; openCreator: (creatorId: string) => void; openLightbox: (url: string, title?: string) => void }) {
-  const [showFollowing, setShowFollowing] = useState(false);
-  const stats = [
-    { label: "Posts", value: posts.length },
-    { label: "Followers", value: profile?.followerCount ?? 0 },
-    { label: "Following", value: followingCreators.length, onClick: () => setShowFollowing((visible) => !visible) },
-  ];
-  return (
-    <div className="profile-shell">
-      <section className="profile-card panel"><div className="profile-cover" style={profile?.coverImageUrl ? { backgroundImage: `url(${profile.coverImageUrl})` } : undefined} /><div className="profile-main"><span className="profile-avatar"><Avatar index={0} size="xl" /></span><div className="profile-actions"><button className="secondary-cta" type="button" onClick={editProfile}>Edit profile</button><IconButton label="Settings" onClick={openSettings}><Settings /></IconButton></div><h2>{profile?.displayName ?? "Your profile"} {profile?.verified && <Check />}</h2><p>{profile?.bio ?? "Add a bio to tell people about your work."}</p><div className="profile-stats">{stats.map((stat) => <button type="button" key={stat.label} onClick={stat.onClick} disabled={!stat.onClick} aria-expanded={stat.label === "Following" ? showFollowing : undefined}><strong>{formatCount(stat.value)}</strong><span>{stat.label}</span></button>)}</div>{showFollowing && <div className="following-panel"><div className="following-panel-head"><strong>Following</strong><button type="button" onClick={() => setShowFollowing(false)} aria-label="Close following list"><X /></button></div><div className="following-scroll">{followingCreators.length ? followingCreators.map((creator, index) => <div className="following-person" key={creator.creatorId}><button type="button" onClick={() => openCreator(creator.creatorId)}><Avatar index={index} size="md" /><span><strong>{creator.displayName}</strong><small>{creator.bio || creator.tagline || "View profile"}</small></span></button><button type="button" onClick={() => void toggleFollow(creator.creatorId)}>Following</button></div>) : <p>You are not following anyone yet.</p>}</div></div>}<div className="profile-ctas"><button className="gradient-cta" onClick={newPost} type="button"><Plus />New post</button><button className="secondary-cta" onClick={goLive} type="button"><Radio />Go Live</button></div></div></section>
-      <div className="profile-tabs" role="tablist"><button className={tab === "posts" ? "active" : ""} onClick={() => setTab("posts")} type="button">Posts & Public Answers</button><button className={tab === "media" ? "active" : ""} onClick={() => setTab("media")} type="button">Media</button><button className={tab === "clips" ? "active" : ""} onClick={() => setTab("clips")} type="button">Clips</button></div>
-      {tab === "posts" && <div className="profile-posts">{posts.length ? posts.map((post) => <article className="mini-post panel" key={post.id}><div><Avatar index={0} size="md" /><span><strong>{profile?.displayName ?? "Creator"}</strong><small>Public post · {new Date(post.publishedAt ?? post.createdAt).toLocaleDateString()}</small></span></div><p>{post.content}</p>{post.mediaUrl && (post.mediaUrl.match(/\.(mp4|webm|mov|ogg)(\?|$)/i) ? <video className="mini-video" src={post.mediaUrl} controls preload="metadata" /> : <button type="button" className="profile-image-button" onClick={() => openLightbox(post.mediaUrl!, post.title)} aria-label="Open media"><img src={post.mediaUrl} alt={post.title} /></button>)}</article>) : <EmptyState icon={<Plus />} title="No posts yet" body="Create your first post to share it here." action="Create post" onAction={newPost} />}</div>}
-      {tab === "media" && (posts.some((post) => post.mediaUrl) ? <div className="media-grid">{posts.filter((post) => post.mediaUrl).map((post) => post.mediaUrl?.match(/\.(mp4|webm|mov|ogg)(\?|$)/i) ? <video key={post.id} className="media-video" src={post.mediaUrl} controls preload="metadata" /> : <button key={post.id} type="button" className="profile-media-button" onClick={() => openLightbox(post.mediaUrl!, post.title)} aria-label={`Open ${post.title}`}><img className="profile-media-image" src={post.mediaUrl!} alt={post.title} /></button>)}</div> : <EmptyState icon={<ImageIcon />} title="No media yet" body="Photos and videos from your published posts will appear here." />)}
-      {tab === "clips" && (clips.length ? <div className="clip-grid profile-clips">{clips.map((clip, index) => <button key={clip.id} type="button" onClick={() => clip.videoUrl && openLightbox(clip.videoUrl, clip.title)}><Thumb index={index % 6}>{clip.thumbnailUrl && <img src={clip.thumbnailUrl} alt="" loading="lazy" />}</Thumb><h3>{clip.title}</h3>{clip.caption && <small>{clip.caption}</small>}</button>)}</div> : <EmptyState icon={<Clapperboard />} title="No published clips" body="Published clips will appear here." />)}
-    </div>
-  );
-}
-
 function formatCount(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
   if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
@@ -623,8 +753,8 @@ function creatorDisplayName(creatorId: string, directory: CreatorSearchResponse[
   return directory.find((creator) => creator.creatorId === creatorId)?.displayName ?? "Creator";
 }
 
-function ModalLayer({ modal, close, postDraft, setPostDraft, publishPost, notify, selectedReply, media, setMedia, busy, profile, setProfile, threadPost, lightbox, selectedNotification }: { modal: Exclude<Modal, null>; close: () => void; postDraft: string; setPostDraft: (v: string) => void; publishPost: () => void; notify: (v: string) => void; selectedReply: ReplyResponse | null; media: File | null; setMedia: (file: File | null) => void; busy: boolean; profile: CreatorProfileResponse | null; setProfile: (profile: CreatorProfileResponse) => void; threadPost: PostResponse | null; lightbox: { url: string; title?: string } | null; selectedNotification: { title: string; body: string; kind: "activity" | "system" } | null }) {
-  const title = { create: "Create a post", "edit-profile": "Edit profile", "public-answer": "Create a Public Answer", thread: "Post & replies", lightbox: lightbox?.title ?? "Media", "inbox-item": selectedNotification?.title ?? "Notification" }[modal];
+function ModalLayer({ modal, close, postDraft, setPostDraft, publishPost, notify, selectedReply, media, setMedia, busy, profile, setProfile, lightbox, selectedNotification }: { modal: Exclude<Modal, null>; close: () => void; postDraft: string; setPostDraft: (v: string) => void; publishPost: () => void; notify: (v: string) => void; selectedReply: ReplyResponse | null; media: File | null; setMedia: (file: File | null) => void; busy: boolean; profile: CreatorProfileResponse | null; setProfile: (profile: CreatorProfileResponse) => void; lightbox: { url: string; title?: string } | null; selectedNotification: { title: string; body: string; kind: "activity" | "system" } | null }) {
+  const title = { create: "Create a post", "edit-profile": "Edit profile", "public-answer": "Create a Public Answer", lightbox: lightbox?.title ?? "Media", "inbox-item": selectedNotification?.title ?? "Notification" }[modal];
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <section className={`modal modal-${modal}`} role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -632,7 +762,6 @@ function ModalLayer({ modal, close, postDraft, setPostDraft, publishPost, notify
         {modal === "create" && <CreateModal draft={postDraft} setDraft={setPostDraft} publish={publishPost} media={media} setMedia={setMedia} busy={busy} />}
         {modal === "edit-profile" && <EditProfileModal close={close} notify={notify} profile={profile} setProfile={setProfile} />}
         {modal === "public-answer" && selectedReply && <PublicAnswerModal reply={selectedReply} close={close} notify={notify} />}
-        {modal === "thread" && threadPost && <ThreadModal post={threadPost} creatorName={profile?.displayName ?? "Creator"} />}
         {modal === "lightbox" && lightbox && <LightboxModal url={lightbox.url} title={lightbox.title} />}
         {modal === "inbox-item" && selectedNotification && <NotificationDetailModal item={selectedNotification} />}
       </section>
@@ -701,23 +830,8 @@ function EditProfileModal({ close, notify, profile, setProfile }: { close: () =>
 
 function PublicAnswerModal({ reply, close, notify }: { reply: ReplyResponse; close: () => void; notify: (v: string) => void }) {
   const [answer, setAnswer] = useState(""); const [quotedText, setQuotedText] = useState(reply.text); const [publishing, setPublishing] = useState(false);
-  const publish = async () => { setPublishing(true); try { await apiClient.post(`/api/v1/inbox/just-for-you/${reply.id}/public-answers`, { quotedText, response: answer.trim() }); notify("Public Answer published without sender identity"); close(); } catch (error) { notify(error instanceof ApiError ? error.message : "Public Answer could not be published"); } finally { setPublishing(false); } };
+  const publish = async () => { setPublishing(true); try { await apiClient.post(`/api/v1/inbox/just-for-you/${reply.id}/public-answers`, { quotedText, response: answer.trim() }); window.dispatchEvent(new Event("storage")); notify("Public Answer published without sender identity"); close(); } catch (error) { notify(error instanceof ApiError ? error.message : "Public Answer could not be published"); } finally { setPublishing(false); } };
   return <div className="modal-body answer-modal"><div className="quoted-message"><Lock /><span><small>Public-safe selected text</small><textarea value={quotedText} onChange={(event) => setQuotedText(event.target.value)} rows={3} /></span></div><div className="identity-shield"><Shield /><p>The server response never contains the private sender’s identity.</p></div><label>Your public response<textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Share your answer..." rows={5} /></label><div className="modal-footer"><button className="secondary-cta" type="button" onClick={close}>Cancel</button><button className="gradient-cta" type="button" disabled={!answer.trim() || !quotedText.trim() || publishing} onClick={() => void publish()}>{publishing ? "Publishing…" : "Publish Public Answer"}</button></div></div>;
-}
-
-function ThreadModal({ post, creatorName }: { post: PostResponse; creatorName: string }) {
-  const [replies, setReplies] = useState<ReplyResponse[]>([]);
-  const isVideo = Boolean(post.mediaUrl?.match(/\.(mp4|webm|mov|ogg)(\?|$)/i));
-
-  useEffect(() => {
-    let active = true;
-    apiClient.get<ReplyResponse[]>(`/api/v1/posts/${post.id}/replies`).then((items) => {
-      if (active) setReplies(items);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [post.id]);
-
-  return <div className="modal-body thread-modal"><div className="thread-origin"><div><Avatar index={0} size="md" /><span><strong>{creatorName} <Check /></strong><small>{new Date(post.publishedAt ?? post.createdAt).toLocaleDateString()} · Public</small></span></div><p>{post.content}</p>{post.mediaUrl && (isVideo ? <video className="thread-media" src={post.mediaUrl} controls preload="metadata" /> : <img className="thread-media" src={post.mediaUrl} alt={post.title} />)}</div><h3>{replies.length} {replies.length === 1 ? "reply" : "replies"}</h3>{replies.map((reply, index) => <div className="thread-reply" key={reply.id}><Avatar index={index + 1} size="md" /><span><strong>{reply.anonymous ? "Anonymous" : reply.sender?.displayName ?? "Reply"}</strong><p>{reply.text}</p><small>{new Date(reply.createdAt).toLocaleDateString()}</small></span></div>)}</div>;
 }
 
 function EmptyState({ icon, title, body, action, onAction }: { icon: ReactNode; title: string; body: string; action?: string; onAction?: () => void }) {

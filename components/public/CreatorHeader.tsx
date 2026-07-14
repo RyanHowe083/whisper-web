@@ -6,6 +6,7 @@ import { Edit3, Link2, MessageCircle, MoreHorizontal, Plus, Radio, Settings, Sha
 import type { CreatorProfileResponse } from "@/lib/types/api";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import { apiClient, ApiError } from "@/lib/api/client";
+import ProfilePeopleDialog from "@/components/profile/ProfilePeopleDialog";
 
 interface CreatorHeaderProps {
   creator: CreatorProfileResponse;
@@ -32,6 +33,7 @@ export default function CreatorHeader({
   const [dmError, setDmError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [people, setPeople] = useState<"followers" | "following" | null>(null);
 
   const copyProfile = async () => {
     await navigator.clipboard.writeText(window.location.href);
@@ -173,7 +175,7 @@ export default function CreatorHeader({
                 {creator.bio}
               </p>
             )}
-            <div className="public-profile-stats"><span><strong>{creator.followerCount ?? 0}</strong><small>Followers</small></span><span><strong>{creator.followingCount ?? 0}</strong><small>Following</small></span></div>
+            <div className="public-profile-stats"><button type="button" onClick={() => setPeople("followers")} aria-haspopup="dialog"><strong>{creator.followerCount ?? 0}</strong><small>Followers</small></button><button type="button" onClick={() => setPeople("following")} aria-haspopup="dialog"><strong>{creator.followingCount ?? 0}</strong><small>Following</small></button></div>
           </div>
           {isOwner === true && <div className="profile-owner-actions"><Link href="/creator/profile" className="btn btn-secondary"><Edit3 /> Edit profile</Link><Link href="/creator/posts" className="btn btn-primary"><Plus /> New post</Link><Link href="/creator/live" className="btn btn-secondary"><Radio /> Go live</Link><Link href="/creator/profile" className="profile-icon-action" aria-label="Profile settings"><Settings /></Link></div>}
           {isOwner === false && <div className="profile-visitor-actions">{following !== null && <button onClick={onFollow} className={`btn ${following ? "btn-secondary" : "btn-primary"}`} type="button" disabled={followLoading}>{followLoading ? "Updating…" : following ? "Following" : "Follow"}</button>}<button onClick={() => setShowDm((s) => !s)} className="btn btn-secondary" type="button"><MessageCircle /> Message</button><button type="button" className="profile-icon-action" onClick={() => void shareProfile()} aria-label="Share profile"><Share2 /></button><div className="profile-more-wrap"><button type="button" className="profile-icon-action" onClick={() => setShowMore((value) => !value)} aria-expanded={showMore} aria-label="More profile actions"><MoreHorizontal /></button>{showMore && <div className="profile-overflow-menu"><button type="button" onClick={() => void copyProfile()}><Link2 />{copied ? "Link copied" : "Copy profile link"}</button></div>}</div></div>}
@@ -212,6 +214,7 @@ export default function CreatorHeader({
           </div>
         )}
       </div>
+      {people && <ProfilePeopleDialog profileId={creatorId} kind={people} close={() => setPeople(null)} />}
     </div>
   );
 }

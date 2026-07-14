@@ -10,6 +10,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
 import TimeDisplay from "@/components/TimeDisplay";
+import PublicTopEight from "@/components/public/PublicTopEight";
 
 type FeedEntry =
   | { kind: "post"; date: string; post: PostResponse }
@@ -118,6 +119,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
       {error && <div style={{ marginBottom: 20 }}><ErrorBanner message={error} onRetry={fetchData} /></div>}
       <CreatorHeader creator={creator} creatorId={creatorId} firstPostId={firstPostId} isOwner={isOwner} following={showFollow ? following : null} followLoading={followLoading} onFollow={handleFollow} />
       {actionError && <div className="profile-action-error" role="alert">{actionError}</div>}
+      <PublicTopEight creatorId={creatorId} isOwner={isOwner} />
 
       {liveSession && (
         <Link href={`/live/${encodeURIComponent(liveSession.id)}`} style={{ textDecoration: "none", display: "block", marginBottom: 24 }}>

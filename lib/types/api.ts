@@ -48,6 +48,10 @@ export interface ReplyResponse {
   reactionCount: number;
   createdAt: string;
   updatedAt: string | null;
+  read: boolean;
+  publicAnswerId: string | null;
+  mediaUrls: string[];
+  gifUrl: string | null;
 }
 
 export interface CreatorProfileResponse {
@@ -65,6 +69,7 @@ export interface CreatorProfileResponse {
   postCount?: number;
   followerCount?: number;
   followingCount?: number;
+  username?: string;
 }
 
 export interface PostCreateRequest {
@@ -116,6 +121,9 @@ export interface LiveSessionResponse {
   createdAt: string;
   startedAt: string | null;
   endedAt: string | null;
+  recordingStatus: string | null;
+  recordingMediaId: string | null;
+  savedPostId: string | null;
 }
 
 export interface LiveWhisperResponse {
@@ -180,13 +188,6 @@ export interface UnreadCountResponse {
   unreadCount: number;
 }
 
-export interface FollowStatusResponse {
-  userId: string;
-  creatorId: string;
-  following: boolean;
-  followedAt: string | null;
-}
-
 export interface FeedItemResponse {
   itemId: string;
   itemType: string;
@@ -206,6 +207,61 @@ export interface FeedItemResponse {
 export interface FeedPageResponse {
   items: FeedItemResponse[];
   nextCursor: string | null;
+}
+
+export interface ProfileListUserResponse {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  verified: boolean;
+  followedByViewer: boolean;
+  mutualFollow: boolean;
+}
+
+export interface ProfileListPageResponse {
+  items: ProfileListUserResponse[];
+  nextCursor: string | null;
+}
+
+export interface TopEightResponse {
+  version: number;
+  members: Array<{ position: number; user: ProfileListUserResponse }>;
+}
+
+export interface InboxUnreadCountsResponse {
+  activity: number;
+  justForYou: number;
+  system: number;
+  total: number;
+}
+
+export interface SavedPostsPageResponse {
+  items: PostResponse[];
+  nextCursor: string | null;
+}
+
+export interface ReplyMediaUploadResponse {
+  mediaId: string;
+  url: string;
+  status: string;
+}
+
+export interface GifSearchItemResponse {
+  id: string;
+  title: string;
+  previewUrl: string;
+  mediaUrl: string;
+}
+
+export interface PublicAnswerResponse {
+  id: string;
+  creatorId: string;
+  sourcePostId: string | null;
+  quotedText: string;
+  response: string;
+  createdAt: string;
+  updatedAt: string | null;
 }
 
 export interface DirectMessageResponse {

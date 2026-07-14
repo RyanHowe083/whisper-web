@@ -7,6 +7,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import SafetySettings from "@/components/creator/SafetySettings";
+import { logout } from "@/lib/identity/auth";
 
 export default function CreatorProfilePage() {
   const [profile, setProfile] = useState<CreatorProfileResponse | null>(null);
@@ -23,6 +24,19 @@ export default function CreatorProfilePage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [togglingWhispers, setTogglingWhispers] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const signOut = async () => {
+    if (!window.confirm("Sign out of Afterglow?")) return;
+    setSigningOut(true);
+    try {
+      await logout();
+      window.location.replace("/login");
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? err.message : "Sign out could not be completed.");
+      setSigningOut(false);
+    }
+  };
 
   const fetchProfile = useCallback(async () => {
     setLoading(true);
@@ -279,6 +293,11 @@ export default function CreatorProfilePage() {
           </section>
 
           <SafetySettings />
+
+          <section className="card-surface" style={{ padding: "20px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+            <div><h2 style={{ fontSize: 16, margin: 0 }}>Account</h2><p style={{ color: "var(--muted)", margin: "6px 0 0" }}>End this session and return to sign in.</p></div>
+            <button className="btn btn-danger" type="button" disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out…" : "Sign out"}</button>
+          </section>
 
           <div className="privacy-notice">
             Public Answers never reveal who sent the original private message.

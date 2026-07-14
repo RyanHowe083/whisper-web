@@ -52,8 +52,8 @@ export class ApiError extends Error {
 }
 
 export const apiClient = {
-  get<T>(path: string): Promise<T> {
-    return request<T>(path, { method: "GET" });
+  get<T>(path: string, options: RequestInit = {}): Promise<T> {
+    return request<T>(path, { ...options, method: "GET" });
   },
 
   post<T>(path: string, body?: unknown): Promise<T> {

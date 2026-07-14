@@ -6,7 +6,6 @@ export type Modal =
   | "create"
   | "edit-profile"
   | "public-answer"
-  | "thread"
   | "lightbox"
   | "inbox-item"
   | null;

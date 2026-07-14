@@ -30,34 +30,43 @@ export default function PostStreamSummary({ sessionId }: { sessionId: string }) 
     let active = true;
     void apiClient.get<LiveSessionResponse[]>("/api/creator/live").then(async (sessions) => {
       const owned = sessions.find((item) => item.id === sessionId);
-      if (!owned) {
-        router.replace(`/live/${encodeURIComponent(sessionId)}`);
-        return;
-      }
-      if (active) setSession(owned);
-      try {
-        const creatorClips = await apiClient.get<ClipResponse[]>(`/api/creators/${encodeURIComponent(owned.creatorId)}/clips`);
-        if (active) setClips(creatorClips.filter((clip) => clip.sourceLiveSessionId === sessionId));
-      } catch { }
-    }).catch((caught) => {
-      if (active) setError(caught instanceof ApiError ? caught.message : "The stream summary could not be loaded.");
-    }).finally(() => { if (active) setLoading(false); });
+      if (!owned) { router.replace(`/live/${encodeURIComponent(sessionId)}`); return; }
+      if (active) { setSession(owned); if (owned.savedPostId) setSavedPost({ id: owned.savedPostId, creatorId: owned.creatorId, title: owned.title, content: "", mediaUrl: null, published: true, createdAt: owned.endedAt ?? owned.createdAt, publishedAt: owned.endedAt }); }
+      const creatorClips = await apiClient.get<ClipResponse[]>(`/api/creators/${encodeURIComponent(owned.creatorId)}/clips`).catch(() => []);
+      if (active) setClips(creatorClips.filter((clip) => clip.sourceLiveSessionId === sessionId));
+    }).catch((caught) => { if (active) setError(caught instanceof ApiError ? caught.message : "The stream summary could not be loaded."); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [router, sessionId]);
 
-  const duration = useMemo(() => durationBetween(session?.startedAt ?? null, session?.endedAt ?? null), [session]);
+  useEffect(() => {
+    if (!session || !["FINALIZING", "IMPORTING", "PROCESSING"].includes(session.recordingStatus ?? "")) return;
+    const timer = window.setInterval(() => {
+      void apiClient.get<LiveSessionResponse[]>("/api/creator/live").then((sessions) => {
+        const refreshed = sessions.find((item) => item.id === sessionId);
+        if (refreshed) setSession(refreshed);
+      }).catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [session, sessionId]);
 
+  const duration = useMemo(() => durationBetween(session?.startedAt ?? null, session?.endedAt ?? null), [session]);
   const saveAsPost = async () => {
     if (saving || savedPost) return;
-    setSaving(true);
-    setError("");
-    try { setSavedPost(await apiClient.post<PostResponse>(`/api/creator/live/${sessionId}/save-as-post`)); }
+    setSaving(true); setError("");
+    try { setSavedPost(await apiClient.post<PostResponse>(`/api/v1/live/sessions/${sessionId}/posts`)); }
     catch (caught) { setError(caught instanceof ApiError ? caught.message : "The stream could not be saved as a post."); }
     finally { setSaving(false); }
   };
 
   if (loading) return <main className="summary-loading"><LoadingSpinner /></main>;
   if (!session) return <main className="summary-loading"><strong>Summary unavailable</strong><span>{error}</span><Link className="btn btn-secondary" href="/">Return home</Link></main>;
+  const recordingReady = session.recordingStatus === "READY";
 
-  return <main className="post-stream-summary"><section className="summary-hero"><span className="summary-check"><CheckCircle2 /></span><span className="eyebrow">Broadcast ended</span><h1>{session.title}</h1><p>Your session ended successfully. Only data currently available from the stream provider is shown below.</p></section>{error && <div className="studio-error" role="alert">{error}</div>}<section className="summary-metrics card"><div><Clock3 /><span><strong>{duration}</strong><small>Total duration</small></span></div><div><MessageCircle /><span><strong>{session.whisperCount}</strong><small>Creator-only replies</small></span></div><div><Film /><span><strong>{clips.length}</strong><small>Published clips</small></span></div><div><Radio /><span><strong>Ended</strong><small>Session status</small></span></div></section><section className="summary-details card"><h2>Stream details</h2><dl><div><dt>Started</dt><dd>{session.startedAt ? new Date(session.startedAt).toLocaleString() : "Unavailable"}</dd></div><div><dt>Ended</dt><dd>{session.endedAt ? new Date(session.endedAt).toLocaleString() : "Unavailable"}</dd></div><div><dt>Peak viewers</dt><dd>Unavailable</dd></div><div><dt>Recording</dt><dd>Unavailable</dd></div><div><dt>Reactions</dt><dd>Unavailable</dd></div><div><dt>New followers</dt><dd>Unavailable</dd></div></dl></section><section className="summary-actions"><button type="button" className="btn btn-primary" onClick={() => void saveAsPost()} disabled={saving || !!savedPost}><Save />{savedPost ? "Saved as post" : saving ? "Saving…" : "Save as post"}</button><Link className="btn btn-secondary" href="/creator/clips"><Film /> Open clips</Link><Link className="btn btn-secondary" href="/creator/live"><Radio /> Go live again</Link><Link className="btn btn-ghost" href="/"><Home /> Return home</Link></section></main>;
+  return <main className="post-stream-summary">
+    <section className="summary-hero"><span className="summary-check"><CheckCircle2 /></span><span className="eyebrow">Broadcast ended</span><h1>{session.title}</h1><p>Your session ended successfully. Recording actions reflect the provider&apos;s current processing state.</p></section>
+    {error && <div className="studio-error" role="alert">{error}</div>}
+    <section className="summary-metrics card"><div><Clock3 /><span><strong>{duration}</strong><small>Total duration</small></span></div><div><MessageCircle /><span><strong>{session.whisperCount}</strong><small>Creator-only replies</small></span></div><div><Film /><span><strong>{clips.length}</strong><small>Published clips</small></span></div><div><Radio /><span><strong>Ended</strong><small>Session status</small></span></div></section>
+    <section className="summary-details card"><h2>Stream details</h2><dl><div><dt>Started</dt><dd>{session.startedAt ? new Date(session.startedAt).toLocaleString() : "Unavailable"}</dd></div><div><dt>Ended</dt><dd>{session.endedAt ? new Date(session.endedAt).toLocaleString() : "Unavailable"}</dd></div><div><dt>Peak viewers</dt><dd>Unavailable</dd></div><div><dt>Recording</dt><dd>{session.recordingStatus ?? "Unavailable"}</dd></div><div><dt>Reactions</dt><dd>Unavailable</dd></div><div><dt>New followers</dt><dd>Unavailable</dd></div></dl></section>
+    <section className="summary-actions"><button type="button" className="btn btn-primary" onClick={() => void saveAsPost()} disabled={saving || !!savedPost || !recordingReady}><Save />{savedPost ? "Saved as post" : saving ? "Saving…" : recordingReady ? "Save as post" : "Recording processing"}</button>{savedPost && <Link className="btn btn-secondary" href={`/c/${savedPost.creatorId}/p/${savedPost.id}`}>View post</Link>}<Link className="btn btn-secondary" href={`/clips?source=live&sessionId=${encodeURIComponent(sessionId)}`}><Film /> Open clips</Link><Link className="btn btn-secondary" href="/creator/live"><Radio /> Go live again</Link><Link className="btn btn-ghost" href="/"><Home /> Return home</Link></section>
+  </main>;
 }
