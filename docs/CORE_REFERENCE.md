@@ -37,6 +37,7 @@ Rules:
 - These headers must only be attached when `NODE_ENV === "development"`.
 - The UI must never auto-enable identity injection in production builds.
 - The dev identity control must be clearly labeled as development-only.
+- A real cookie session and development identity mode cannot be active at the same time.
 
 ---
 
@@ -56,6 +57,9 @@ Creator:
 - `POST /api/creator/whispers/{id}/report`
 - `POST /api/creator/whispers/{id}/block`
 - `GET /api/creator/blocks`
+- `POST /api/creator/live`
+- `GET /api/creator/live/{sessionId}/whispers`
+- `PATCH /api/creator/live/{sessionId}/whispers/{questionId}/status`
 
 Signal Inbox responses contain exact persisted cluster membership counts, confidence, classifier version, review state, and identity-free representative Reply examples. The UI must label low-confidence deterministic groupings and must never imply that an AI provider was used when the backend reports `deterministic-v1`.
 
@@ -67,6 +71,8 @@ Fan:
 Public:
 - `GET /api/stitches`
     - Optional filtering by `creatorId` if supported
+- `POST /api/live/{sessionId}/whispers`
+- `GET /api/live/{sessionId}/questions/{questionId}/status`
 
 If the backend API changes, this document must be updated.
 

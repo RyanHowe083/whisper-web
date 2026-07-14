@@ -1,3 +1,5 @@
+import { disableDevIdentityMode } from "@/lib/identity/dev-identity";
+
 const USER_ID_KEY = "whisper_auth_user_id";
 const CREATOR_ID_KEY = "whisper_auth_creator_id";
 const ROLE_KEY = "whisper_auth_role";
@@ -19,6 +21,7 @@ export function getAuthState(): AuthState {
 
 export function setAuthState(userId: string, creatorId?: string | null, role?: string | null): void {
   if (typeof window === "undefined") return;
+  disableDevIdentityMode();
   localStorage.setItem(USER_ID_KEY, userId);
   if (creatorId) {
     localStorage.setItem(CREATOR_ID_KEY, creatorId);
@@ -32,7 +35,7 @@ export function setAuthState(userId: string, creatorId?: string | null, role?: s
   }
 }
 
-function clearAuthState(): void {
+export function clearAuthState(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(USER_ID_KEY);
   localStorage.removeItem(CREATOR_ID_KEY);
@@ -49,6 +52,6 @@ export async function logout(): Promise<void> {
     await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
   } finally {
     clearAuthState();
+    disableDevIdentityMode();
   }
 }
-

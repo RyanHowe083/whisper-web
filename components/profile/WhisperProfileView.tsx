@@ -5,6 +5,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { ClipResponse, CreatorProfileResponse, PostResponse, ProfileListPageResponse, ProfileListUserResponse, SavedPostsPageResponse } from "@/lib/types/api";
 import PublicTopEight from "@/components/public/PublicTopEight";
+import Link from "next/link";
 
 type ProfileTab = "posts" | "media" | "clips" | "saved";
 
@@ -27,6 +28,8 @@ interface Props {
 export default function WhisperProfileView(props: Props) {
   const { profile } = props;
   const [people, setPeople] = useState<"followers" | "following" | null>(null);
+
+  if (!profile) return <section className="panel unavailable-profile"><Shield /><h2>Creator profile unavailable</h2><p>Sign in again, or create a creator profile before using creator tools.</p><div><Link className="btn btn-primary" href="/login">Sign in</Link><Link className="btn btn-secondary" href="/onboarding/creator">Create creator profile</Link></div></section>;
 
   return <div className="profile-shell">
     <section className="profile-card panel">

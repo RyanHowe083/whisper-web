@@ -139,6 +139,8 @@ export interface LiveSessionResponse {
   recordingError: string | null;
   recordingEnabled: boolean;
   recordingDurationSeconds: number | null;
+  anonymousQuestionsAllowed: boolean;
+  questionSlowModeSeconds: number;
 }
 
 export interface LiveWhisperResponse {
@@ -147,6 +149,15 @@ export interface LiveWhisperResponse {
   message: string;
   status: string;
   createdAt: string;
+  updatedAt: string;
+  category: string;
+  moderationState: string;
+  anonymous: boolean;
+  publicAnswerConsent: boolean;
+  clipConsent: boolean;
+  canRespondPrivately: boolean;
+  pinned: boolean;
+  receiptToken: string | null;
 }
 
 export interface ClipResponse {

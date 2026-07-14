@@ -1,8 +1,10 @@
 import { getDevIdentity } from "@/lib/identity/dev-identity";
+import { clearAuthState, getAuthState } from "@/lib/identity/auth";
 
 function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   if (process.env.NODE_ENV === "development") {
+    if (getAuthState().userId) return headers;
     const identity = getDevIdentity();
     if (identity.userId) headers["X-User-Id"] = identity.userId;
     if (identity.creatorId) headers["X-Creator-Id"] = identity.creatorId;
@@ -30,6 +32,10 @@ async function request<T>(
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
+    if (response.status === 401 && getAuthState().userId) {
+      clearAuthState();
+      window.dispatchEvent(new Event("storage"));
+    }
     throw new ApiError(response.status, body.code ?? "UNKNOWN", body.message ?? response.statusText);
   }
 

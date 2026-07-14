@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CameraOff, Mic, MicOff, Radio, RefreshCw, ShieldCheck } from "lucide-react";
+import { Camera, CameraOff, LockKeyhole, Mic, MicOff, Radio, RefreshCw, ShieldCheck } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { LiveSessionResponse } from "@/lib/types/api";
+import { getAuthState } from "@/lib/identity/auth";
+import { getDevIdentity } from "@/lib/identity/dev-identity";
 
 type PermissionState = "checking" | "ready" | "denied" | "missing" | "unavailable";
 
@@ -33,6 +35,8 @@ export default function LiveSetupPage() {
   const [permission, setPermission] = useState<PermissionState>("checking");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [anonymousQuestionsAllowed, setAnonymousQuestionsAllowed] = useState(true);
+  const [questionSlowModeSeconds, setQuestionSlowModeSeconds] = useState(10);
 
   const stopPreview = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -71,9 +75,15 @@ export default function LiveSetupPage() {
   }, [cameraEnabled, cameraId, microphoneEnabled, microphoneId, stopPreview]);
 
   useEffect(() => {
+    const auth = getAuthState();
+    const devIdentity = getDevIdentity();
+    if (!auth.creatorId && !devIdentity.creatorId) {
+      router.replace(auth.userId ? "/onboarding/creator" : "/login?reason=session-required&returnTo=/creator/live");
+      return;
+    }
     const timer = window.setTimeout(() => void startPreview(), 0);
     return () => { window.clearTimeout(timer); stopPreview(); };
-  }, [startPreview, stopPreview]);
+  }, [router, startPreview, stopPreview]);
 
   const canSubmit = title.trim().length > 0 && permission === "ready" && !submitting && (cameraEnabled || microphoneEnabled);
 
@@ -89,12 +99,19 @@ export default function LiveSetupPage() {
         description: description.trim() || null,
         externalStreamUrl: null,
         recordingEnabled: true,
+        anonymousQuestionsAllowed,
+        questionSlowModeSeconds,
       });
       const preferences: LiveDevicePreferences = { cameraId, microphoneId, cameraEnabled, microphoneEnabled };
       sessionStorage.setItem(livePreferencesKey(session.id), JSON.stringify(preferences));
       stopPreview();
       router.push(`/live/${encodeURIComponent(session.id)}/studio`);
     } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) {
+        stopPreview();
+        router.replace("/login?reason=session-expired&returnTo=/creator/live");
+        return;
+      }
       setError(caught instanceof ApiError ? caught.message : "The live session could not be created. Try again.");
       submittingRef.current = false;
       setSubmitting(false);
@@ -129,6 +146,10 @@ export default function LiveSetupPage() {
             <select className="field-input" value={cameraId} onChange={(event) => setCameraId(event.target.value)} disabled={!cameraEnabled || cameras.length === 0} aria-label="Camera">{cameras.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Camera ${index + 1}`}</option>)}</select>
             <label className="device-row"><span><Mic /><strong>Microphone</strong></span><button type="button" className={`media-toggle ${microphoneEnabled ? "active" : ""}`} onClick={() => setMicrophoneEnabled((value) => !value)} aria-pressed={microphoneEnabled}>{microphoneEnabled ? "On" : "Off"}</button></label>
             <select className="field-input" value={microphoneId} onChange={(event) => setMicrophoneId(event.target.value)} disabled={!microphoneEnabled || microphones.length === 0} aria-label="Microphone">{microphones.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Microphone ${index + 1}`}</option>)}</select>
+          </fieldset>
+          <fieldset className="device-fieldset"><legend>Private question controls</legend>
+            <label className="device-row"><span><LockKeyhole /><strong>Anonymous questions</strong></span><button type="button" className={`media-toggle ${anonymousQuestionsAllowed ? "active" : ""}`} onClick={() => setAnonymousQuestionsAllowed((value) => !value)} aria-pressed={anonymousQuestionsAllowed}>{anonymousQuestionsAllowed ? "Allowed" : "Off"}</button></label>
+            <div><label className="field-label" htmlFor="question-slow-mode">Question slow mode</label><select id="question-slow-mode" className="field-input" value={questionSlowModeSeconds} onChange={(event) => setQuestionSlowModeSeconds(Number(event.target.value))}><option value={0}>Off</option><option value={10}>10 seconds</option><option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={120}>2 minutes</option></select></div>
           </fieldset>
           <div className="live-privacy-note"><ShieldCheck /><span><strong>This stream will be recorded</strong><small>The recording is stored privately until you save it as a post or publish a clip. Live replies remain creator-only unless the sender explicitly allows a Public Answer.</small></span></div>
           {error && <div className="live-form-error" role="alert">{error}</div>}

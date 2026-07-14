@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiClient, ApiError } from "@/lib/api/client";
@@ -13,6 +13,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get("reason");
+    if (reason === "session-expired") setNotice("Your session expired. Sign in again to go live.");
+    if (reason === "session-required") setNotice("Sign in with your creator account to go live.");
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,6 +28,12 @@ export default function LoginPage() {
     try {
       const res = await apiClient.post<AuthResponse>("/api/auth/login", { email, password });
       setAuthState(res.userId, res.creatorId, res.role);
+      const requestedReturn = new URLSearchParams(window.location.search).get("returnTo");
+      const safeReturn = requestedReturn?.startsWith("/") && !requestedReturn.startsWith("//") ? requestedReturn : null;
+      if (safeReturn && res.creatorId) {
+        router.push(safeReturn);
+        return;
+      }
       if (res.creatorId) {
         router.push("/creator/inbox");
       } else {
@@ -46,6 +59,7 @@ export default function LoginPage() {
             {error}
           </div>
         )}
+        {notice && !error && <div className="auth-notice" role="status">{notice}</div>}
         <form onSubmit={handleSubmit} className="card-surface" style={{ padding: "28px 24px", display: "flex", flexDirection: "column" as const, gap: 16 }}>
           <div>
             <label className="field-label" htmlFor="login-email">Email</label>

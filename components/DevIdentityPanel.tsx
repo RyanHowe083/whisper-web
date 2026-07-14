@@ -7,7 +7,9 @@ import {
   setDevUserId,
   setDevCreatorId,
   clearDevIdentity,
+  enableDevIdentityMode,
 } from "@/lib/identity/dev-identity";
+import { clearAuthState } from "@/lib/identity/auth";
 import type { DevIdentity } from "@/lib/identity/dev-identity";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { DemoContextResponse } from "@/lib/types/api";
@@ -56,18 +58,11 @@ export default function DevIdentityPanel() {
     return null;
   }
 
-  const setDevCookies = () => {
-    document.cookie = `whisper_dev_identity=1; path=/; SameSite=Strict`;
-  };
-
-  const clearDevCookies = () => {
-    document.cookie = `whisper_dev_identity=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
-  };
-
   const handleApply = () => {
+    clearAuthState();
     if (userId.trim()) setDevUserId(userId.trim());
     if (creatorId.trim()) setDevCreatorId(creatorId.trim());
-    if (userId.trim() || creatorId.trim()) setDevCookies();
+    if (userId.trim() || creatorId.trim()) enableDevIdentityMode();
     window.dispatchEvent(new Event("storage"));
   };
 
@@ -76,12 +71,13 @@ export default function DevIdentityPanel() {
     setLoading(true);
     try {
       const ctx = await apiClient.get<DemoContextResponse>("/api/dev/demo-context");
+      clearAuthState();
       setDevUserId(ctx.userId);
       setDevCreatorId(ctx.creatorId);
       setUserId(ctx.userId);
       setCreatorId(ctx.creatorId);
       setDemoCtx(ctx);
-      setDevCookies();
+      enableDevIdentityMode();
       window.dispatchEvent(new Event("storage"));
     } catch (err) {
       if (err instanceof ApiError) {
@@ -96,7 +92,6 @@ export default function DevIdentityPanel() {
 
   const handleClear = () => {
     clearDevIdentity();
-    clearDevCookies();
     setUserId("");
     setCreatorId("");
     setDemoCtx(null);
@@ -201,11 +196,12 @@ export default function DevIdentityPanel() {
                       <button
                         key={fanUserId}
                         onClick={() => {
+                          clearAuthState();
                           setDevUserId(fanUserId);
                           setDevCreatorId("");
                           setUserId(fanUserId);
                           setCreatorId("");
-                          setDevCookies();
+                          enableDevIdentityMode();
                           window.dispatchEvent(new Event("storage"));
                         }}
                         style={{
@@ -225,11 +221,12 @@ export default function DevIdentityPanel() {
                     ))}
                     <button
                       onClick={() => {
+                        clearAuthState();
                         setDevUserId(demoCtx.userId);
                         setDevCreatorId(demoCtx.creatorId);
                         setUserId(demoCtx.userId);
                         setCreatorId(demoCtx.creatorId);
-                        setDevCookies();
+                        enableDevIdentityMode();
                         window.dispatchEvent(new Event("storage"));
                       }}
                       style={{

@@ -74,6 +74,10 @@ Dev headers used by API client:
 
 These must never be enabled automatically in production builds.
 
+Real cookie sessions and development identity mode are mutually exclusive. Registering, signing in, becoming a creator, or signing out clears stored development identity. Enabling the development identity panel clears client-side real-session presentation state. Development headers are attached only while the explicit `whisper_dev_identity` cookie is enabled and no real account state is active.
+
+Any authenticated API response with status 401 clears stale client-side account state. Protected creator screens return to sign-in or creator onboarding instead of rendering creator controls against an invalid session.
+
 ---
 
 ## Execution Mode
