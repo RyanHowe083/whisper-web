@@ -143,26 +143,36 @@ export default function WhisperApp() {
         setCreatorDirectory(directory);
         setLiveSessions(activeLive);
         setFollowed(new Set(directory.filter((creator) => creator.followedByCurrentUser).map((creator) => creator.creatorId)));
-        const [ownProfile, ownPosts, justForYou, activity, messages, counts] = await Promise.all([
-          apiClient.get<CreatorProfileResponse>("/api/creator/profile"),
-          apiClient.get<PostResponse[]>("/api/creator/posts"),
-          apiClient.get<ReplyResponse[]>("/api/v1/inbox/just-for-you"),
+        const [activity, messages, counts] = await Promise.all([
           apiClient.get<NotificationResponse[]>("/api/fan/notifications"),
           apiClient.get<DirectMessageResponse[]>("/api/messages/all"),
           apiClient.get<InboxUnreadCountsResponse>("/api/v1/inbox/unread-counts"),
         ]);
-        setProfile(ownProfile);
-        const publishedPosts = ownPosts
-          .filter((post) => post.published)
-          .sort((a, b) => new Date(b.publishedAt ?? b.createdAt).getTime() - new Date(a.publishedAt ?? a.createdAt).getTime());
-        setPosts(publishedPosts);
-        setCreatorDirectory(directory.filter((creator) => creator.creatorId !== ownProfile.id));
-        setPublishedClips(await apiClient.get<ClipResponse[]>(`/api/creators/${encodeURIComponent(ownProfile.id)}/clips`));
-        setPrivateReplies(justForYou);
         setNotifications(activity);
         setDirectMessages(messages);
         setUnreadCounts(counts);
         setSelectedDirectMessageId((current) => current ?? messages[0]?.id ?? null);
+        try {
+          const ownProfile = await apiClient.get<CreatorProfileResponse>("/api/creator/profile");
+          const [ownPosts, ownClips, justForYou] = await Promise.all([
+            apiClient.get<PostResponse[]>("/api/creator/posts"),
+            apiClient.get<ClipResponse[]>(`/api/creators/${encodeURIComponent(ownProfile.id)}/clips`),
+            apiClient.get<ReplyResponse[]>("/api/v1/inbox/just-for-you"),
+          ]);
+          setProfile(ownProfile);
+          setPosts(ownPosts
+            .filter((post) => post.published)
+            .sort((a, b) => new Date(b.publishedAt ?? b.createdAt).getTime() - new Date(a.publishedAt ?? a.createdAt).getTime()));
+          setCreatorDirectory(directory.filter((creator) => creator.creatorId !== ownProfile.id));
+          setPublishedClips(ownClips);
+          setPrivateReplies(justForYou);
+        } catch (error) {
+          if (!(error instanceof ApiError && (error.status === 403 || error.status === 404))) throw error;
+          setProfile(null);
+          setPosts([]);
+          setPublishedClips([]);
+          setPrivateReplies([]);
+        }
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 401)) setToast(errorMessage(error));
       }

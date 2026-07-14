@@ -157,6 +157,8 @@ export interface LiveWhisperResponse {
   clipConsent: boolean;
   canRespondPrivately: boolean;
   pinned: boolean;
+  privateResponseSent: boolean;
+  privateResponseSentAt: string | null;
   receiptToken: string | null;
 }
 

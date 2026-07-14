@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, Film, Pin, Search, Sparkles, X } from "lucide-react";
 import type { LiveWhisperResponse } from "@/lib/types/api";
+import LivePrivateResponse from "@/components/live/LivePrivateResponse";
 
 interface UpdateRequest {
   status: string;
@@ -11,7 +12,7 @@ interface UpdateRequest {
   moderationState?: string;
 }
 
-export default function LiveQuestionQueue({ questions, error, onRetry, onUpdate }: { questions: LiveWhisperResponse[]; error: string; onRetry: () => void; onUpdate: (question: LiveWhisperResponse, request: UpdateRequest) => Promise<void> }) {
+export default function LiveQuestionQueue({ questions, error, onRetry, onUpdate, onRespond }: { questions: LiveWhisperResponse[]; error: string; onRetry: () => void; onUpdate: (question: LiveWhisperResponse, request: UpdateRequest) => Promise<void>; onRespond: (question: LiveWhisperResponse, message: string, idempotencyKey: string) => Promise<void> }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("ALL");
   const [moderation, setModeration] = useState("ALL");
@@ -23,7 +24,8 @@ export default function LiveQuestionQueue({ questions, error, onRetry, onUpdate 
     {visible.length === 0 && !error ? <div className="studio-panel-empty"><Sparkles /><strong>{questions.length === 0 ? "No private questions yet" : "No questions match these filters"}</strong><span>Questions remain private and sender identity is never shown to viewers.</span></div> : visible.map((question) => <article key={question.id} className={`${question.status === "WAITING" ? "unread" : ""} ${question.moderationState === "HELD" ? "held" : ""}`}>
       <header><span>{question.anonymous ? "Anonymous sender" : "Identified sender"}{question.pinned && <Pin aria-label="Pinned" />}</span><time>{new Date(question.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time></header>
       <p>{question.message}</p>
-      <div className="live-question-capabilities"><span>{question.category.toLowerCase().replaceAll("_", " ")}</span><span>{question.moderationState.toLowerCase()}</span><span>Public Answer {question.publicAnswerConsent ? "allowed" : "denied"}</span><span>Clip {question.clipConsent ? "allowed" : "denied"}</span><span>{question.canRespondPrivately ? "Private follow-up possible" : "No return identity"}</span></div>
+      <div className="live-question-capabilities"><span>{question.category.toLowerCase().replaceAll("_", " ")}</span><span>{question.moderationState.toLowerCase()}</span><span>Public Answer {question.publicAnswerConsent ? "allowed" : "denied"}</span><span>Clip {question.clipConsent ? "allowed" : "denied"}</span><span>{question.privateResponseSent ? "Private response sent" : question.canRespondPrivately ? "Private response available" : "No return identity"}</span></div>
+      <LivePrivateResponse question={question} onRespond={onRespond} />
       <footer><span>{question.status.toLowerCase().replaceAll("_", " ")}</span><div><button type="button" onClick={() => void onUpdate(question, { status: question.status, pinned: !question.pinned })} aria-label={question.pinned ? "Unpin question" : "Pin question"}><Pin /></button>{question.status === "WAITING" && <button type="button" onClick={() => void onUpdate(question, { status: "SELECTED" })} aria-label="Select question"><Sparkles /></button>}<button type="button" onClick={() => void onUpdate(question, { status: "ANSWERED" })} aria-label="Mark answered"><Check /></button><button type="button" disabled={!question.clipConsent} onClick={() => void onUpdate(question, { status: "CLIP_CANDIDATE" })} aria-label={question.clipConsent ? "Mark as clip candidate" : "Clip consent was not granted"}><Film /></button><button type="button" onClick={() => void onUpdate(question, { status: "DISMISSED" })} aria-label="Dismiss question"><X /></button></div></footer>
     </article>)}
   </div>;

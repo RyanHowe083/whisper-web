@@ -129,6 +129,12 @@ export default function BroadcasterStudio({ sessionId }: { sessionId: string }) 
     }
   };
 
+  const respondToQuestion = async (question: LiveWhisperResponse, message: string, idempotencyKey: string) => {
+    const updated = await apiClient.post<LiveWhisperResponse>(`/api/creator/live/${sessionId}/whispers/${question.id}/response`, { message, idempotencyKey });
+    setWhispers((current) => current.map((item) => item.id === updated.id ? updated : item));
+    addEvent("Private response delivered");
+  };
+
   const endStream = async () => {
     if (endingRef.current) return;
     endingRef.current = true;
@@ -198,7 +204,7 @@ export default function BroadcasterStudio({ sessionId }: { sessionId: string }) 
     {pollError && <div className="studio-error" role="alert">{pollError}</div>}
     <div className="studio-workspace"><div className="studio-main-column"><BroadcasterMedia ref={mediaRef} sessionId={sessionId} creatorId={session.creatorId} creatorName={profile.displayName} avatarUrl={profile.avatarUrl} preferences={preferences} recordingEnabled={session.recordingEnabled} onHealthChange={setHealth} onEvent={addEvent} /><button className="stream-health-toggle" type="button" onClick={() => setShowHealth((value) => !value)} aria-expanded={showHealth}><span><HeartPulse /> Stream health</span><span>{health}<ChevronDown /></span></button>{showHealth && <section className="stream-health-panel"><dl><div><dt>Connection</dt><dd>{health}</dd></div><div><dt>Session duration</dt><dd>{duration}</dd></div><div><dt>Current viewers</dt><dd>{viewerCount}</dd></div><div><dt>Bitrate</dt><dd>Unavailable</dd></div><div><dt>Dropped frames</dt><dd>Unavailable</dd></div><div><dt>Recording</dt><dd>{session.recordingEnabled ? "Recording privately" : "Disabled"}</dd></div></dl></section>}</div>
       <aside className="studio-interaction-panel"><div className="studio-panel-tabs" role="tablist" aria-label="Live interactions"><button role="tab" aria-selected={tab === "private"} className={tab === "private" ? "active" : ""} onClick={() => setTab("private")}><MessageCircle /> Just for You{whispers.filter((item) => item.status === "WAITING").length > 0 && <i>{whispers.filter((item) => item.status === "WAITING").length}</i>}</button><button role="tab" aria-selected={tab === "activity"} className={tab === "activity" ? "active" : ""} onClick={() => setTab("activity")}><Activity /> Activity</button></div>
-        {tab === "private" && <LiveQuestionQueue questions={whispers} error={queueError} onRetry={() => void loadPrivateReplies()} onUpdate={updateWhisper} />}
+        {tab === "private" && <LiveQuestionQueue questions={whispers} error={queueError} onRetry={() => void loadPrivateReplies()} onUpdate={updateWhisper} onRespond={respondToQuestion} />}
         {tab === "activity" && <div className="studio-activity-list">{events.length === 0 ? <div className="studio-panel-empty"><Activity /><strong>No activity yet</strong><span>Connection and control changes will appear here.</span></div> : events.map((event) => <article key={event.id}><Radio /><span><strong>{event.message}</strong><time>{new Date(event.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time></span></article>)}</div>}
       </aside>
     </div>

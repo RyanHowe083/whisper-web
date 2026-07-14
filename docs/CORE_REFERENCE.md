@@ -60,6 +60,7 @@ Creator:
 - `POST /api/creator/live`
 - `GET /api/creator/live/{sessionId}/whispers`
 - `PATCH /api/creator/live/{sessionId}/whispers/{questionId}/status`
+- `POST /api/creator/live/{sessionId}/whispers/{questionId}/response`
 
 Signal Inbox responses contain exact persisted cluster membership counts, confidence, classifier version, review state, and identity-free representative Reply examples. The UI must label low-confidence deterministic groupings and must never imply that an AI provider was used when the backend reports `deterministic-v1`.
 
