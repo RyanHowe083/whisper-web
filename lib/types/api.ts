@@ -390,7 +390,7 @@ export interface SignalScoreExplanationResponse {
 export type SignalCategory = "QUESTIONS" | "STORIES" | "ADVICE_REQUESTS" | "CRITICISM" | "REPEATED_THEMES" | "POTENTIALLY_HARMFUL" | "OTHER";
 export type SignalClusterStatus = "OPEN" | "REVIEWED" | "ARCHIVED" | "ANSWERED";
 export type SignalInboxSort = "VOLUME" | "RECENCY" | "URGENCY" | "UNANSWERED";
-export type ReplyVisibility = "PUBLIC" | "CREATOR_ONLY";
+type ReplyVisibility = "PUBLIC" | "CREATOR_ONLY";
 
 export interface SignalReplyExampleResponse {
   replyId: string;

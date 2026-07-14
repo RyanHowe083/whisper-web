@@ -1,6 +1,6 @@
 export type MediaKind = "image" | "video" | "clip" | "unknown";
 
-export interface MediaDescriptor {
+interface MediaDescriptor {
   url?: string | null;
   mediaUrl?: string | null;
   videoUrl?: string | null;

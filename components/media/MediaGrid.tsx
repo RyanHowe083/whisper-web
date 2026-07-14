@@ -1,7 +1,7 @@
 import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
 import { getMediaType, isRenderableMedia } from "@/lib/media";
 
-export interface MediaGridItem {
+interface MediaGridItem {
   id: string;
   url?: string | null;
   thumbnailUrl?: string | null;

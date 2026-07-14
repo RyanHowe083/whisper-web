@@ -234,6 +234,8 @@ svg { width: 20px; height: 20px; stroke-width: 1.9; flex: 0 0 auto; }
 .creator-card-open { display: flex; flex-direction: column; align-items: flex-start; background: transparent; border: 0; color: inherit; cursor: pointer; padding: 0; gap: 8px; width: 100%; text-align: left; }
 .media-tile { display: block; width: 100%; aspect-ratio: 1; background-size: cover; background-position: center; border: 0; border-radius: 12px; cursor: pointer; padding: 0; }
 .media-grid button { border: 0; padding: 0; background: transparent; cursor: pointer; }
+.profile-media-grid .media-frame { aspect-ratio: 1; min-height: 0; border-radius: 12px; }
+.profile-media-grid .media-frame > img,.profile-media-grid .media-frame > video { object-fit: cover; }
 .profile-clips button { display: flex; flex-direction: column; gap: 6px; background: transparent; border: 0; color: inherit; text-align: left; cursor: pointer; padding: 0; }
 .lightbox-body { display: flex; align-items: center; justify-content: center; min-height: 320px; padding: 20px; }
 .lightbox-image { max-width: 100%; max-height: 80vh; border-radius: 12px; }

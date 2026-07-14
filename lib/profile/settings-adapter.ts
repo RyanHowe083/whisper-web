@@ -1,11 +1,11 @@
 import { apiClient } from "@/lib/api/client";
 import type { CreatorProfileResponse, UploadMediaResponse } from "@/lib/types/api";
 
-export type ReplyPermission = "EVERYONE" | "FOLLOWERS" | "FOLLOWING" | "NO_ONE";
-export type ReplyBehavior = "PRIVATE" | "PUBLIC_AFTER_APPROVAL";
-export type SenderAttribution = "NEVER" | "WITH_PERMISSION" | "ALWAYS";
+type ReplyPermission = "EVERYONE" | "FOLLOWERS" | "FOLLOWING" | "NO_ONE";
+type ReplyBehavior = "PRIVATE" | "PUBLIC_AFTER_APPROVAL";
+type SenderAttribution = "NEVER" | "WITH_PERMISSION" | "ALWAYS";
 
-export interface ProfilePreferences {
+interface ProfilePreferences {
   replyPermission: ReplyPermission;
   defaultReplyBehavior: ReplyBehavior;
   showPublicAnswersOnProfile: boolean;

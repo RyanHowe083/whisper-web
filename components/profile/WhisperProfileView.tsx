@@ -8,6 +8,7 @@ import PublicTopEight from "@/components/public/PublicTopEight";
 import Link from "next/link";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
+import SharedMediaGrid from "@/components/media/MediaGrid";
 import SavedPostCard from "@/components/profile/SavedPostCard";
 import RepostCard from "@/components/reposts/RepostCard";
 import { getMediaType, isRenderableMedia, resolveMediaUrl } from "@/lib/media";
@@ -191,7 +192,7 @@ function PostList({ posts, reposts, profile, openLightbox, emptyAction }: { post
 
 function MediaGrid({ posts, openLightbox }: { posts: PostResponse[]; openLightbox: (url: string, title?: string) => void }) {
   const media = posts.filter((post) => isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl)));
-  return media.length ? <div className="media-grid">{media.map((post) => <MediaRenderer key={post.id} className="profile-grid-media" src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} onClick={getMediaType(post.mediaUrl) === "image" ? () => openLightbox(post.mediaUrl!, post.title) : undefined} />)}</div> : <Empty icon={<ImageIcon />} title="No media yet" body="Photos and videos from published posts appear here." />;
+  return media.length ? <SharedMediaGrid className="profile-media-grid" items={media.map((post) => ({ id: post.id, url: post.mediaUrl, title: post.title }))} onOpen={(item) => { if (item.url && getMediaType(item.url) === "image") openLightbox(item.url, item.title); }} /> : <Empty icon={<ImageIcon />} title="No media yet" body="Photos and videos from published posts appear here." />;
 }
 
 function ClipsGrid({ clips, openLightbox }: { clips: ClipResponse[]; openLightbox: (url: string, title?: string) => void }) {

@@ -13,7 +13,6 @@ You are responsible for:
 
 Primary documents:
 - UI_SPEC.md
-- UI_WIREFRAME_NOTES.md
 - FRONTEND_STACK_DECISION.md
 - CORE_REFERENCE.md
 

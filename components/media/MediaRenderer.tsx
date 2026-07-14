@@ -71,10 +71,6 @@ export function ImageMedia(props: Omit<MediaRendererProps, "type">) {
   return <MediaRenderer {...props} type="image" />;
 }
 
-export function VideoMedia(props: Omit<MediaRendererProps, "type">) {
-  return <MediaRenderer {...props} type="video" />;
-}
-
 interface ClipPreviewProps {
   videoUrl?: string | null;
   thumbnailUrl?: string | null;

@@ -27,7 +27,6 @@ Before implementing or modifying any code, you must fully read and internalize t
 - PRODUCT_VISION.md
 - FEATURE_ROADMAP.md
 - UI_SPEC.md
-- UI_WIREFRAME_NOTES.md
 - INFRA_SPEC.md
 - FRONTEND_STACK_DECISION.md
 

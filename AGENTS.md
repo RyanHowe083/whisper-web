@@ -20,7 +20,6 @@ Read these before frontend implementation:
 
 - `docs/AGENT_IDENTITY.md`
 - `docs/UI_SPEC.md`
-- `docs/UI_WIREFRAME_NOTES.md`
 - `docs/FRONTEND_STACK_DECISION.md`
 - `docs/CORE_REFERENCE.md`
 
