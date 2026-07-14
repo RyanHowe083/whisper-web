@@ -1,5 +1,5 @@
-import { getDevIdentity } from "@/lib/identity/dev-identity";
-import { clearAuthState, getAuthState } from "@/lib/identity/auth";
+import { getDevIdentity, isDevIdentityModeEnabled } from "../identity/dev-identity";
+import { clearAuthState, getAuthState } from "../identity/auth";
 
 function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -17,25 +17,28 @@ async function request<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const url = path;
+  const hadAuthState = Boolean(getAuthState().userId);
+  const retryWithDevIdentity = process.env.NODE_ENV === "development" && hadAuthState && isDevIdentityModeEnabled();
 
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...getAuthHeaders(),
-    ...(options.headers as Record<string, string>),
-  };
-
-  const response = await fetch(url, {
+  const send = () => fetch(url, {
     ...options,
-    headers,
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders(),
+      ...(options.headers as Record<string, string>),
+    },
     credentials: "same-origin",
   });
+  let response = await send();
+
+  if (response.status === 401 && hadAuthState) {
+    clearAuthState();
+    window.dispatchEvent(new Event("storage"));
+    if (retryWithDevIdentity) response = await send();
+  }
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    if (response.status === 401 && getAuthState().userId) {
-      clearAuthState();
-      window.dispatchEvent(new Event("storage"));
-    }
     throw new ApiError(response.status, body.code ?? "UNKNOWN", body.message ?? response.statusText);
   }
 

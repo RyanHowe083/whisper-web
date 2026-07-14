@@ -1,4 +1,4 @@
-import { disableDevIdentityMode } from "@/lib/identity/dev-identity";
+import { disableDevIdentityMode } from "./dev-identity";
 
 const USER_ID_KEY = "whisper_auth_user_id";
 const CREATOR_ID_KEY = "whisper_auth_creator_id";

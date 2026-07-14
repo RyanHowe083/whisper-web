@@ -59,10 +59,18 @@ export default function DevIdentityPanel() {
   }
 
   const handleApply = () => {
+    const nextUserId = userId.trim();
+    const nextCreatorId = creatorId.trim();
+    setLoadError(null);
+    if (nextCreatorId && !nextUserId) {
+      setLoadError("Add X-User-Id with X-Creator-Id so personalized pages can load.");
+      return;
+    }
     clearAuthState();
-    if (userId.trim()) setDevUserId(userId.trim());
-    if (creatorId.trim()) setDevCreatorId(creatorId.trim());
-    if (userId.trim() || creatorId.trim()) enableDevIdentityMode();
+    setDevUserId(nextUserId);
+    setDevCreatorId(nextCreatorId);
+    if (nextUserId || nextCreatorId) enableDevIdentityMode();
+    else clearDevIdentity();
     window.dispatchEvent(new Event("storage"));
   };
 

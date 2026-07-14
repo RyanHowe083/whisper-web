@@ -49,6 +49,7 @@ import AvatarDisplay from "@/components/AvatarDisplay";
 import MediaRenderer, { ClipPreview, ImageMedia } from "@/components/media/MediaRenderer";
 import { getMediaType, isRenderableMedia } from "@/lib/media";
 import ReplyMediaAttachments from "@/components/media/ReplyMediaAttachments";
+import PostActionButton from "@/components/PostActionButton";
 
 interface PostInteractionResponse {
   postId: string;
@@ -188,7 +189,14 @@ export default function WhisperApp() {
     const controller = new AbortController();
     setFeedLoading(true);
     setFeedError("");
-    void apiClient.get<FeedPageResponse>(`/api/v1/feed?scope=${feedTab}&limit=20`, { signal: controller.signal })
+    const loadFeed = async () => {
+      const page = await apiClient.get<FeedPageResponse>(`/api/v1/feed?scope=${feedTab}&limit=20`, { signal: controller.signal });
+      if (feedTab === "following" && followed.size > 0 && page.items.length === 0) {
+        return apiClient.get<FeedPageResponse>("/api/fan/feed?scope=following&limit=20", { signal: controller.signal });
+      }
+      return page;
+    };
+    void loadFeed()
       .then((page) => setFeedPages((current) => ({ ...current, [feedTab]: page })))
       .catch((error) => {
         if (!controller.signal.aborted) setFeedError(errorMessage(error));
@@ -643,11 +651,11 @@ function PostCard({ post, creatorName, creatorAvatarUrl, onMedia, onThread, noti
       <button className="post-copy" type="button" onClick={onThread}>{post.content}</button>
       {isRenderableMedia(post.mediaUrl, mediaType) && <MediaRenderer className={mediaType === "video" ? "hero-video" : "hero-photo"} src={post.mediaUrl} type={mediaType} alt={post.title} onClick={mediaType === "image" ? onMedia : undefined} />}
       <div className="post-actions">
-        <button type="button" className={liked ? "liked" : ""} onClick={() => void toggleInteraction("likes", liked)} aria-pressed={liked}><Heart /> <span>{formatCount(likeCount)}</span></button>
-        <button type="button" onClick={onThread}><MessageCircle /> <span>{formatCount(replyCount)}</span></button>
-        <button type="button" className={reposted ? "reposted" : ""} onClick={() => void toggleInteraction("reposts", reposted)} aria-pressed={reposted}><Repeat2 /> <span>{formatCount(repostCount)}</span></button>
-        <button type="button" className={saved ? "saved" : ""} onClick={() => void toggleInteraction("bookmarks", saved)} aria-label="Save post" aria-pressed={saved}><Bookmark /></button>
-        <button type="button" className="share-action" onClick={() => void share()} aria-label="Share post"><Share2 /></button>
+        <PostActionButton label={liked ? "Unlike" : "Like"} className={liked ? "liked" : ""} onClick={() => void toggleInteraction("likes", liked)} aria-pressed={liked}><Heart /> <span>{formatCount(likeCount)}</span></PostActionButton>
+        <PostActionButton label="View Replies" onClick={onThread}><MessageCircle /> <span>{formatCount(replyCount)}</span></PostActionButton>
+        <PostActionButton label={reposted ? "Undo Repost" : "Repost"} className={reposted ? "reposted" : ""} onClick={() => void toggleInteraction("reposts", reposted)} aria-pressed={reposted}><Repeat2 /> <span>{formatCount(repostCount)}</span></PostActionButton>
+        <PostActionButton label={saved ? "Remove Bookmark" : "Bookmark"} className={saved ? "saved" : ""} onClick={() => void toggleInteraction("bookmarks", saved)} aria-pressed={saved}><Bookmark /></PostActionButton>
+        <PostActionButton label="Share" className="share-action" onClick={() => void share()}><Share2 /></PostActionButton>
       </div>
       {post.conversationMode === "DISABLED" ? <div className="reply-closed" role="status"><Lock /><span><strong>Replies are closed</strong><small>Existing replies keep their original visibility.</small></span></div> : <form className="reply-composer" onSubmit={submitReply}>
         <div className="reply-input-row"><Avatar index={0} size="md" /><label><span className="sr-only">Reply to {creatorName}</span><textarea ref={replyRef} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={`Reply to ${creatorName}...`} rows={2} /></label></div>
