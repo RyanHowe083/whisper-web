@@ -8,6 +8,8 @@ function cluster(id: string, replyCount: number): SignalClusterResponse {
     category: "QUESTIONS",
     representativeText: "Question",
     replyCount,
+    publicAnswerEligibleReplyCount: replyCount,
+    publicAnswerBlockReason: null,
     confidence: 0.78,
     lowConfidence: false,
     classifierVersion: "deterministic-v1",

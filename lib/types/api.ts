@@ -294,6 +294,7 @@ export interface PublicAnswerResponse {
   helpfulCount: number;
   notHelpfulCount: number;
   viewerHelpful: boolean | null;
+  similarReplyCount: number;
 }
 
 export interface SignalScoreEventResponse {
@@ -331,6 +332,8 @@ export interface SignalClusterResponse {
   category: SignalCategory;
   representativeText: string;
   replyCount: number;
+  publicAnswerEligibleReplyCount: number;
+  publicAnswerBlockReason: string | null;
   confidence: number;
   lowConfidence: boolean;
   classifierVersion: string;

@@ -6,9 +6,10 @@ import EmptyState from "@/components/EmptyState";
 import SignalClusterCard from "@/components/creator/signal-inbox/SignalClusterCard";
 import SignalInboxFilters from "@/components/creator/signal-inbox/SignalInboxFilters";
 import SignalInboxSkeleton from "@/components/creator/signal-inbox/SignalInboxSkeleton";
+import ClusterPublicAnswerDialog from "@/components/creator/signal-inbox/ClusterPublicAnswerDialog";
 import { apiClient, ApiError } from "@/lib/api/client";
 import { DEFAULT_SIGNAL_FILTERS, mergeSignalClusters, signalInboxQuery, type SignalInboxFilters as FilterValues } from "@/lib/signal-inbox";
-import type { PostResponse, SignalClusterResponse, SignalClusterStatus, SignalInboxPageResponse } from "@/lib/types/api";
+import type { PostResponse, PublicAnswerResponse, SignalClusterResponse, SignalClusterStatus, SignalInboxPageResponse } from "@/lib/types/api";
 
 export default function SignalInboxPage() {
   const [filters, setFilters] = useState<FilterValues>(DEFAULT_SIGNAL_FILTERS);
@@ -22,6 +23,7 @@ export default function SignalInboxPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [postsError, setPostsError] = useState("");
+  const [answerCluster, setAnswerCluster] = useState<SignalClusterResponse | null>(null);
 
   const loadPosts = useCallback(async () => {
     setPostsError("");
@@ -81,6 +83,11 @@ export default function SignalInboxPage() {
     }
   };
 
+  const publicAnswerPublished = (answer: PublicAnswerResponse) => {
+    if (!answerCluster) return;
+    setClusters((current) => current.map((cluster) => cluster.id === answerCluster.id ? { ...cluster, status: "ANSWERED", publicAnswerId: answer.id, publicAnswerEligibleReplyCount: 0, publicAnswerBlockReason: "This cluster already has a Public Answer" } : cluster));
+  };
+
   return (
     <main className="studio-page signal-inbox-page">
       <header className="signal-page-header"><div><h1 className="page-title">Signal Inbox</h1><p>Real Replies grouped by shared themes. Review remains yours; grouping never publishes an answer.</p></div><div className="signal-page-total"><strong>{clusters.reduce((sum, cluster) => sum + cluster.replyCount, 0)}</strong><span>Replies in view</span></div></header>
@@ -89,10 +96,11 @@ export default function SignalInboxPage() {
       {actionError && <div className="signal-action-error"><ErrorBanner message={actionError} /></div>}
       {loading ? <SignalInboxSkeleton /> : error ? <ErrorBanner message={error} onRetry={() => load()} /> : clusters.length === 0 ? <EmptyState message="No clusters match these filters." sub="New Replies will appear here after they are persisted and classified." /> : (
         <div className="signal-cluster-list">
-          {clusters.map((cluster) => <SignalClusterCard key={cluster.id} cluster={cluster} selected={selectedIds.has(cluster.id)} busy={busyIds.has(cluster.id)} onSelected={(selected) => setSelectedIds((current) => { const next = new Set(current); if (selected) next.add(cluster.id); else next.delete(cluster.id); return next; })} onStatus={(status) => updateStatus(cluster.id, status)} />)}
+          {clusters.map((cluster) => <SignalClusterCard key={cluster.id} cluster={cluster} selected={selectedIds.has(cluster.id)} busy={busyIds.has(cluster.id)} onSelected={(selected) => setSelectedIds((current) => { const next = new Set(current); if (selected) next.add(cluster.id); else next.delete(cluster.id); return next; })} onStatus={(status) => updateStatus(cluster.id, status)} onCreatePublicAnswer={() => setAnswerCluster(cluster)} />)}
           {nextCursor ? <button type="button" className="btn btn-secondary signal-load-more" disabled={loadingMore} onClick={() => load(nextCursor)}>{loadingMore ? "Loading Replies..." : "Load more"}</button> : <div className="signal-caught-up"><strong>Caught up for these filters</strong><span>There are no more persisted clusters in this view.</span></div>}
         </div>
       )}
+      {answerCluster && <ClusterPublicAnswerDialog cluster={answerCluster} onClose={() => setAnswerCluster(null)} onPublished={publicAnswerPublished} />}
     </main>
   );
 }

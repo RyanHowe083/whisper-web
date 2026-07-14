@@ -49,6 +49,7 @@ Creator:
 - `GET /api/creator/signal-inbox`
 - `PATCH /api/creator/signal-inbox/clusters/{clusterId}/status`
 - `PATCH /api/creator/signal-inbox/clusters/status`
+- `POST /api/creator/signal-inbox/clusters/{clusterId}/public-answers`
 - `POST /api/creator/whispers/{id}/react`
 - `POST /api/creator/whispers/{id}/reply`
 - `POST /api/creator/whispers/{id}/stitch`
@@ -57,6 +58,8 @@ Creator:
 - `GET /api/creator/blocks`
 
 Signal Inbox responses contain exact persisted cluster membership counts, confidence, classifier version, review state, and identity-free representative Reply examples. The UI must label low-confidence deterministic groupings and must never imply that an AI provider was used when the backend reports `deterministic-v1`.
+
+Cluster responses include `publicAnswerEligibleReplyCount` and `publicAnswerBlockReason`. The UI uses those server-derived fields to enable or disable Public Answer creation. Publishing requires a creator-authored `summarizedQuestion` and `answer`; successful Public Answers return `similarReplyCount` without returning a cluster ID, source Reply ID, or participant identity.
 
 Fan:
 - `GET /api/fan/inbox`

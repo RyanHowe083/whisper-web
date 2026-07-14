@@ -10,9 +10,10 @@ interface Props {
   busy: boolean;
   onSelected: (selected: boolean) => void;
   onStatus: (status: SignalClusterStatus) => void;
+  onCreatePublicAnswer: () => void;
 }
 
-export default function SignalClusterCard({ cluster, selected, busy, onSelected, onStatus }: Props) {
+export default function SignalClusterCard({ cluster, selected, busy, onSelected, onStatus, onCreatePublicAnswer }: Props) {
   const harmful = cluster.category === "POTENTIALLY_HARMFUL";
   return (
     <article className={`signal-cluster card${harmful ? " harmful" : ""}`}>
@@ -33,8 +34,9 @@ export default function SignalClusterCard({ cluster, selected, busy, onSelected,
         ))}
       </div>
       <footer>
-        <span>Participant identities stay private and are not included in this cluster.</span>
+        <span>{cluster.publicAnswerEligibleReplyCount > 0 ? `${cluster.publicAnswerEligibleReplyCount} approved ${cluster.publicAnswerEligibleReplyCount === 1 ? "Reply has" : "Replies have"} valid Public Answer consent.` : cluster.publicAnswerBlockReason || "Participant identities stay private and are not included in this cluster."}</span>
         <div>
+          {cluster.publicAnswerId ? <Link className="btn btn-secondary btn-sm" href={`/public-answers/${encodeURIComponent(cluster.publicAnswerId)}`}>View Public Answer</Link> : cluster.publicAnswerEligibleReplyCount > 0 ? <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={onCreatePublicAnswer}>Create Public Answer</button> : <button type="button" className="btn btn-primary btn-sm" disabled title={cluster.publicAnswerBlockReason || undefined}>Create Public Answer</button>}
           {cluster.status !== "ANSWERED" && cluster.status !== "REVIEWED" && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => onStatus("REVIEWED")}>Mark reviewed</button>}
           {cluster.status === "REVIEWED" && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onStatus("OPEN")}>Reopen</button>}
           {cluster.status !== "ANSWERED" && cluster.status !== "ARCHIVED" && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onStatus("ARCHIVED")}>Archive</button>}
