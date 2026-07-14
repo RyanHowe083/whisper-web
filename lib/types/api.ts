@@ -296,6 +296,21 @@ export interface PublicAnswerResponse {
   viewerHelpful: boolean | null;
 }
 
+export interface SignalScoreEventResponse {
+  activity: string;
+  points: number;
+  included: boolean;
+  exclusionReason: string | null;
+  occurredAt: string;
+}
+
+export interface SignalScoreExplanationResponse {
+  creatorId: string;
+  rollingScore90d: number;
+  calculation: string;
+  events: SignalScoreEventResponse[];
+}
+
 export interface DirectMessageResponse {
   id: string;
   senderId: string;

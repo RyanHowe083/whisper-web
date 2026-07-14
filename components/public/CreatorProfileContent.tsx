@@ -11,6 +11,7 @@ import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
 import TimeDisplay from "@/components/TimeDisplay";
 import PublicTopEight from "@/components/public/PublicTopEight";
+import SignalScorePanel from "@/components/public/SignalScorePanel";
 
 type FeedEntry =
   | { kind: "post"; date: string; post: PostResponse }
@@ -120,6 +121,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
       <CreatorHeader creator={creator} creatorId={creatorId} firstPostId={firstPostId} isOwner={isOwner} following={showFollow ? following : null} followLoading={followLoading} onFollow={handleFollow} />
       {actionError && <div className="profile-action-error" role="alert">{actionError}</div>}
       <PublicTopEight creatorId={creatorId} isOwner={isOwner} />
+      {isOwner === false && <SignalScorePanel key={creatorId} creatorId={creatorId} />}
 
       {liveSession && (
         <Link href={`/live/${encodeURIComponent(liveSession.id)}`} style={{ textDecoration: "none", display: "block", marginBottom: 24 }}>
