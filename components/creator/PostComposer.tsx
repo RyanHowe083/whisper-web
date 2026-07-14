@@ -21,19 +21,19 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
   const [createdWithoutMedia, setCreatedWithoutMedia] = useState<PostResponse | null>(null);
 
   useEffect(() => {
-    const draft = localStorage.getItem("afterglow_post_draft");
+    const draft = localStorage.getItem("whisper_post_draft");
     if (!draft) return;
     try {
       const parsed = JSON.parse(draft) as { title?: string; content?: string };
       setTitle(parsed.title ?? "");
       setContent(parsed.content ?? "");
     } catch {
-      localStorage.removeItem("afterglow_post_draft");
+      localStorage.removeItem("whisper_post_draft");
     }
   }, []);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => localStorage.setItem("afterglow_post_draft", JSON.stringify({ title, content })), 300);
+    const timeout = window.setTimeout(() => localStorage.setItem("whisper_post_draft", JSON.stringify({ title, content })), 300);
     return () => window.clearTimeout(timeout);
   }, [content, title]);
 
@@ -93,7 +93,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
           setTitle("");
           setContent("");
           removeMedia();
-          localStorage.removeItem("afterglow_post_draft");
+          localStorage.removeItem("whisper_post_draft");
           onCreated(created);
           return;
         } finally {
@@ -103,7 +103,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
 
       setTitle("");
       setContent("");
-      localStorage.removeItem("afterglow_post_draft");
+      localStorage.removeItem("whisper_post_draft");
       removeMedia();
       onCreated(created);
     } catch (err) {

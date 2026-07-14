@@ -42,7 +42,7 @@ import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "reac
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { ClipResponse, CreatorProfileResponse, CreatorSearchResponse, DirectMessageResponse, FeedItemResponse, FeedPageResponse, GifSearchItemResponse, InboxUnreadCountsResponse, LiveSessionResponse, NotificationResponse, PostResponse, ReplyMediaUploadResponse, ReplyResponse } from "@/lib/types/api";
 import type { Audience, InboxTab, Modal, View } from "@/lib/ui-types";
-import AfterglowProfileView from "@/components/profile/AfterglowProfileView";
+import WhisperProfileView from "@/components/profile/WhisperProfileView";
 import { logout } from "@/lib/identity/auth";
 
 interface PostInteractionResponse {
@@ -245,7 +245,7 @@ export default function WhisperApp() {
   }
 
   async function signOut() {
-    if (!window.confirm("Sign out of Afterglow?")) return;
+    if (!window.confirm("Sign out of Whisper?")) return;
     await logout();
     setPosts([]);
     setPrivateReplies([]);
@@ -299,7 +299,7 @@ export default function WhisperApp() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => navigate("home")} aria-label="Afterglow home" type="button">afterglow<span>✦</span></button>
+        <button className="brand" onClick={() => navigate("home")} aria-label="Whisper home" type="button">Whisper<span>✦</span></button>
         <nav className="desktop-nav" aria-label="Primary navigation">
           <NavButton view="home" active={view === "home"} icon={<Home />} label="Home" onClick={navigate} />
           <NavButton view="explore" active={view === "explore"} icon={<Compass />} label="Explore" onClick={navigate} />
@@ -310,7 +310,7 @@ export default function WhisperApp() {
         <div className="top-actions">
           <label className="search-shell">
             <Search aria-hidden="true" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") navigate("explore"); }} placeholder="Search" aria-label="Search Afterglow" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") navigate("explore"); }} placeholder="Search" aria-label="Search Whisper" />
             {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X /></button>}
           </label>
           <IconButton label="Notifications" className="notification-button" onClick={() => { navigate("inbox"); setInboxTab("activity"); }}><Bell /><i /></IconButton>
@@ -320,7 +320,7 @@ export default function WhisperApp() {
       </header>
 
       <header className="mobile-topbar">
-        <button className="brand" onClick={() => navigate("home")} type="button">afterglow<span>✦</span></button>
+        <button className="brand" onClick={() => navigate("home")} type="button">Whisper<span>✦</span></button>
         <div>
           <IconButton label="Create post" onClick={() => setModal("create")}><Plus /></IconButton>
           <IconButton label="Notifications" className="notification-button" onClick={() => navigate("inbox")}><Bell /><i /></IconButton>
@@ -361,11 +361,11 @@ export default function WhisperApp() {
         </div>
       ) : (
         <main className="page-shell" id="main-content">
-          <PageHeader title={currentTitle} subtitle={{ explore: "Find the people and moments shaping tonight.", clips: "Small moments worth replaying.", inbox: "Everything people sent your way.", profile: "Your corner of Afterglow.", home: "" }[view]} onCreate={() => setModal("create")} />
+          <PageHeader title={currentTitle} subtitle={{ explore: "Find the people and moments shaping tonight.", clips: "Small moments worth replaying.", inbox: "Everything people sent your way.", profile: "Your corner of Whisper.", home: "" }[view]} onCreate={() => setModal("create")} />
           {view === "explore" && <ExploreView query={search} setQuery={setSearch} followed={followed} toggleFollow={toggleFollow} navigate={navigate} directory={creatorDirectory} openCreator={openCreatorProfile} liveSessions={liveSessions} />}
           {view === "clips" && <ClipsView clips={publishedClips} playing={playing} setPlaying={setPlaying} openEditor={() => window.location.assign("/host/clips")} openLightbox={openLightbox} />}
           {view === "inbox" && <InboxView tab={inboxTab} setTab={setInboxTab} selectedReply={selectedReplyIndex} setSelectedReply={setSelectedReplyIndex} selectedMessageId={selectedDirectMessageId} setSelectedMessageId={setSelectedDirectMessageId} openAnswer={() => setModal("public-answer")} notify={setToast} replies={privateReplies} setReplies={setPrivateReplies} messages={directMessages} setMessages={setDirectMessages} notifications={notifications} openNotification={openNotification} creatorId={profile?.id ?? null} counts={unreadCounts} setCounts={setUnreadCounts} />}
-          {view === "profile" && <AfterglowProfileView tab={profileTab} setTab={setProfileTab} openSettings={() => window.location.assign("/creator/profile")} editProfile={() => setModal("edit-profile")} newPost={() => setModal("create")} goLive={openLiveStudio} profile={profile} posts={posts} clips={publishedClips} toggleFollow={toggleFollow} openCreator={openCreatorProfile} openLightbox={openLightbox} notify={setToast} />}
+          {view === "profile" && <WhisperProfileView tab={profileTab} setTab={setProfileTab} openSettings={() => window.location.assign("/creator/profile")} editProfile={() => setModal("edit-profile")} newPost={() => setModal("create")} goLive={openLiveStudio} profile={profile} posts={posts} clips={publishedClips} toggleFollow={toggleFollow} openCreator={openCreatorProfile} openLightbox={openLightbox} notify={setToast} />}
         </main>
       )}
 
@@ -629,7 +629,7 @@ function GifPicker({ select }: { select: (item: GifSearchItemResponse) => void }
 }
 
 function PageHeader({ title, subtitle, onCreate }: { title: string; subtitle: string; onCreate: () => void }) {
-  return <div className="page-header"><div><span className="eyebrow">Afterglow</span><h1>{title}</h1><p>{subtitle}</p></div><button className="gradient-cta" type="button" onClick={onCreate}><Plus /> Create</button></div>;
+  return <div className="page-header"><div><span className="eyebrow">Whisper</span><h1>{title}</h1><p>{subtitle}</p></div><button className="gradient-cta" type="button" onClick={onCreate}><Plus /> Create</button></div>;
 }
 
 function ExploreView({ query, setQuery, followed, toggleFollow, navigate, directory, openCreator, liveSessions }: { query: string; setQuery: (v: string) => void; followed: Set<string>; toggleFollow: (creatorId: string) => void; navigate: (v: View) => void; directory: CreatorSearchResponse[]; openCreator: (creatorId: string) => void; liveSessions: LiveSessionResponse[] }) {
@@ -758,7 +758,7 @@ function ModalLayer({ modal, close, postDraft, setPostDraft, publishPost, notify
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <section className={`modal modal-${modal}`} role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div className="modal-head"><div><span className="eyebrow">Afterglow</span><h2 id="modal-title">{title}</h2></div><IconButton label="Close" onClick={close}><X /></IconButton></div>
+        <div className="modal-head"><div><span className="eyebrow">Whisper</span><h2 id="modal-title">{title}</h2></div><IconButton label="Close" onClick={close}><X /></IconButton></div>
         {modal === "create" && <CreateModal draft={postDraft} setDraft={setPostDraft} publish={publishPost} media={media} setMedia={setMedia} busy={busy} />}
         {modal === "edit-profile" && <EditProfileModal close={close} notify={notify} profile={profile} setProfile={setProfile} />}
         {modal === "public-answer" && selectedReply && <PublicAnswerModal reply={selectedReply} close={close} notify={notify} />}

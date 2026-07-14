@@ -33,7 +33,7 @@ export default function RegisterPage() {
     <div style={{ minHeight: "calc(100vh - var(--nav-height))", display: "flex", alignItems: "center", justifyContent: "center", padding: "40px 24px" }}>
       <div style={{ width: "100%", maxWidth: 400 }}>
         <div style={{ textAlign: "center" as const, marginBottom: 32 }}>
-          <div style={{ fontSize: 32, fontWeight: 900, color: "var(--purple)", letterSpacing: "-.05em", marginBottom: 8 }}>afterglow</div>
+          <div style={{ fontSize: 32, fontWeight: 900, color: "var(--purple)", letterSpacing: "-.05em", marginBottom: 8 }}>Whisper</div>
           <h1 style={{ fontSize: 24, fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 6 }}>Create Account</h1>
           <p style={{ fontSize: 14, color: "var(--muted)" }}>Ask privately. Your identity stays yours.</p>
         </div>

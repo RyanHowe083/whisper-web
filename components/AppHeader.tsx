@@ -53,9 +53,9 @@ export default function AppHeader() {
     <>
       <header className="app-header">
       <div className="app-header-inner">
-        <Link href="/" className="brand" aria-label="Afterglow home">
+        <Link href="/" className="brand" aria-label="Whisper home">
           <span className="brand-mark" aria-hidden="true" />
-          afterglow
+          Whisper
         </Link>
           <nav className="desktop-nav" aria-label="Primary navigation">
             {resolvedItems.map((item) => <Link key={item.label} href={item.href} className={`nav-link ${item.match(pathname) ? "active" : ""}`} aria-current={item.match(pathname) ? "page" : undefined}><Icon name={item.icon} width={17} height={17} />{item.label}</Link>)}

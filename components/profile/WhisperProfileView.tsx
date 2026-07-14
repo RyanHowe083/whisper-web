@@ -24,7 +24,7 @@ interface Props {
   notify: (message: string) => void;
 }
 
-export default function AfterglowProfileView(props: Props) {
+export default function WhisperProfileView(props: Props) {
   const { profile } = props;
   const [people, setPeople] = useState<"followers" | "following" | null>(null);
   const [topEight, setTopEight] = useState<TopEightResponse | null>(null);

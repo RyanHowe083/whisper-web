@@ -27,7 +27,7 @@ export default function CreatorProfilePage() {
   const [signingOut, setSigningOut] = useState(false);
 
   const signOut = async () => {
-    if (!window.confirm("Sign out of Afterglow?")) return;
+    if (!window.confirm("Sign out of Whisper?")) return;
     setSigningOut(true);
     try {
       await logout();

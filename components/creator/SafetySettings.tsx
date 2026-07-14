@@ -25,16 +25,16 @@ export default function SafetySettings() {
 
   useEffect(() => {
     Promise.resolve().then(() => {
-      const stored = localStorage.getItem("afterglow_preferences");
+      const stored = localStorage.getItem("whisper_preferences");
       if (!stored) return;
-      try { setPreferences({ ...defaults, ...JSON.parse(stored) }); } catch { localStorage.removeItem("afterglow_preferences"); }
+      try { setPreferences({ ...defaults, ...JSON.parse(stored) }); } catch { localStorage.removeItem("whisper_preferences"); }
     });
   }, []);
 
   const update = (key: keyof Preferences) => {
     const next = { ...preferences, [key]: !preferences[key] };
     setPreferences(next);
-    localStorage.setItem("afterglow_preferences", JSON.stringify(next));
+    localStorage.setItem("whisper_preferences", JSON.stringify(next));
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1800);
   };
