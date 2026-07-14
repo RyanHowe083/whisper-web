@@ -7,8 +7,8 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "media-src 'self' blob: https:",
+  `img-src 'self' data: blob: https:${isDevelopment ? " http:" : ""}`,
+  `media-src 'self' blob: https:${isDevelopment ? " http:" : ""}`,
   "font-src 'self' data:",
   "connect-src 'self' ws: wss:",
   "object-src 'none'",
@@ -46,6 +46,10 @@ const nextConfig: NextConfig = {
       {
         source: "/api/:path*",
         destination: `${BACKEND_URL}/api/:path*`,
+      },
+      {
+        source: "/uploads/:path*",
+        destination: `${BACKEND_URL}/uploads/:path*`,
       },
     ];
   },

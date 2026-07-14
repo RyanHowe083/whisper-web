@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { Check, Clipboard, Film, Shield } from "lucide-react";
+import { ClipPreview } from "@/components/media/MediaRenderer";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { ClipResponse } from "@/lib/types/api";
 import LoadingSpinner from "@/components/LoadingSpinner";
@@ -55,7 +56,7 @@ export default function PublicClipPage() {
   }
 
   return <main className="page-wrap clip-detail-page">
-    {clip.videoUrl ? <video controls playsInline preload="metadata" poster={clip.thumbnailUrl ?? undefined} src={clip.videoUrl}>Your browser cannot play this clip.</video> : clip.thumbnailUrl ? <img src={clip.thumbnailUrl} alt={clip.title} /> : <div className="clip-detail-placeholder"><Film /></div>}
+    <ClipPreview videoUrl={clip.videoUrl} thumbnailUrl={clip.thumbnailUrl} title={clip.title} durationSeconds={clip.durationSeconds} playable className="clip-detail-media" />
     <section><h1>{clip.title}</h1>{clip.caption && <p>{clip.caption}</p>}<div className="clip-detail-meta"><Link href={`/c/${encodeURIComponent(clip.sourceCreatorId)}`}>View creator profile</Link>{clip.publishedAt && <TimeDisplay iso={clip.publishedAt} />}{clip.durationSeconds && <span>{clip.durationSeconds}s</span>}</div></section>
     {activityError && <div className="studio-error" role="alert">{activityError}</div>}
     <button onClick={() => void handleCopy()} className="btn btn-secondary btn-sm">{copied ? <Check /> : <Clipboard />}{copied ? "Copied" : "Copy link"}</button>

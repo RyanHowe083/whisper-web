@@ -7,6 +7,9 @@ import { conversationDisclosure, conversationModeOptions, requiredReplyVisibilit
 import { getDevIdentity } from "@/lib/identity/dev-identity";
 import type { ConversationMode, PostResponse, ReplyResponse } from "@/lib/types/api";
 import TimeDisplay from "@/components/TimeDisplay";
+import MediaRenderer from "@/components/media/MediaRenderer";
+import { getMediaType, isRenderableMedia } from "@/lib/media";
+import ReplyMediaAttachments from "@/components/media/ReplyMediaAttachments";
 
 function ReplyThread({ postId, refreshKey }: { postId: string; refreshKey: number }) {
   const [replies, setReplies] = useState<ReplyResponse[] | null>(null);
@@ -31,6 +34,7 @@ function ReplyThread({ postId, refreshKey }: { postId: string; refreshKey: numbe
       <strong>{reply.sender.displayName ?? "Member"}</strong>
     </Link> : <strong>Member</strong>}
     <p>{reply.text}</p>
+    <ReplyMediaAttachments mediaUrls={reply.mediaUrls} gifUrl={reply.gifUrl} />
     <TimeDisplay iso={reply.createdAt} />
   </article>)}</div>;
 }
@@ -93,9 +97,7 @@ export default function PostCardWithReply({ post, creatorName, whispersEnabled }
         <h3>{post.title}</h3>
         <TimeDisplay iso={post.publishedAt ?? post.createdAt} />
       </header>
-      {post.mediaUrl && <div className="post-media">{post.mediaUrl.match(/\.(mp4|webm|mov|avi)(\?|$)/i)
-        ? <video src={post.mediaUrl} controls />
-        : <img src={post.mediaUrl} alt={post.title} className="public-profile-media" />}</div>}
+      {isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl)) && <div className="post-media"><MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="public-profile-media" /></div>}
       <div className="post-copy">{isLong && !expanded ? `${post.content.slice(0, previewLength)}…` : post.content}</div>
       {isLong && <button type="button" className="text-button" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : "Read more"}</button>}
       {!privateMode && mode !== "DISABLED" && <ReplyThread postId={post.id} refreshKey={refreshKey} />}

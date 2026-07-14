@@ -12,6 +12,8 @@ import EmptyState from "@/components/EmptyState";
 import TimeDisplay from "@/components/TimeDisplay";
 import PublicTopEight from "@/components/public/PublicTopEight";
 import SignalScorePanel from "@/components/public/SignalScorePanel";
+import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
+import { getMediaType, isRenderableMedia } from "@/lib/media";
 
 type FeedEntry =
   | { kind: "post"; date: string; post: PostResponse }
@@ -144,7 +146,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
       </div>
 
       {tab === "feed" && feed.length === 0 && <EmptyState message="No posts yet." sub="Check back soon." />}
-      {tab === "media" && posts.filter((post) => post.mediaUrl).length === 0 && <EmptyState message="No media yet." sub="Published images and videos will appear here." />}
+      {tab === "media" && posts.filter((post) => isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl))).length === 0 && <EmptyState message="No media yet." sub="Published images and videos will appear here." />}
       {tab === "clips" && clips.length === 0 && <EmptyState message="No clips yet." sub="Approved clips will appear here." />}
 
       {tab === "feed" && <div style={{ display: "flex", flexDirection: "column" as const, gap: 14 }}>
@@ -184,8 +186,8 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
           );
         })}
       </div>}
-      {tab === "media" && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 14, alignItems: "start" }}>{posts.filter((post) => post.mediaUrl).map((post) => <article key={post.id} className="card" style={{ overflow: "hidden" }}>{post.mediaUrl?.match(/\.(mp4|webm|mov)(\?|$)/i) ? <video src={post.mediaUrl} controls aria-label={post.title} className="public-profile-media" /> : <img src={post.mediaUrl ?? ""} alt={post.title} className="public-profile-media" />}<div style={{ padding: 14, fontWeight: 700 }}>{post.title}</div></article>)}</div>}
-      {tab === "clips" && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 14 }}>{clips.map((clip) => <Link key={clip.id} href={`/clips/${clip.id}`} className="card" style={{ overflow: "hidden", color: "var(--ink)" }}>{clip.thumbnailUrl ? <img src={clip.thumbnailUrl} alt="" style={{ width: "100%", aspectRatio: "9/14", objectFit: "cover" }} /> : <div style={{ aspectRatio: "9/14", background: "var(--studio-gradient)" }} />}<div style={{ padding: 14, fontWeight: 700 }}>{clip.title}</div></Link>)}</div>}
+      {tab === "media" && <div className="public-media-grid">{posts.filter((post) => isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl))).map((post) => <article key={post.id} className="card"><MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="public-profile-media" /><div className="media-card-title">{post.title}</div></article>)}</div>}
+      {tab === "clips" && <div className="public-clips-grid">{clips.map((clip) => <Link key={clip.id} href={`/clips/${clip.id}`} className="card"><ClipPreview videoUrl={clip.videoUrl} thumbnailUrl={clip.thumbnailUrl} title={clip.title} durationSeconds={clip.durationSeconds} /><div className="media-card-title">{clip.title}</div></Link>)}</div>}
     </main>
   );
 }

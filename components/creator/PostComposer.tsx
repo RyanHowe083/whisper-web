@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
 import { conversationModeOptions, postAudienceOptions } from "@/lib/conversation";
 import type { ConversationMode, PostAudience, PostCreateRequest, PostResponse, UploadMediaResponse } from "@/lib/types/api";
+import MediaRenderer from "@/components/media/MediaRenderer";
 
 interface PostComposerProps {
   onCreated: (post: PostResponse) => void;
@@ -162,11 +163,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
           <div className="field-label" style={{ marginBottom: 8 }}>Media (optional)</div>
           {mediaPreview ? (
             <div style={{ position: "relative", display: "inline-block", maxWidth: "100%" }}>
-              {mediaType === "video" ? (
-                <video src={mediaPreview} controls style={{ maxWidth: "100%", maxHeight: 200, borderRadius: "var(--radius-sm)", display: "block" }} />
-              ) : (
-                <img src={mediaPreview} alt="preview" style={{ maxWidth: "100%", maxHeight: 200, borderRadius: "var(--radius-sm)", display: "block" }} />
-              )}
+              <MediaRenderer src={mediaPreview} type={mediaType ?? "unknown"} alt="Selected media preview" className="composer-media-preview" />
               <button
                 onClick={removeMedia}
                 type="button"

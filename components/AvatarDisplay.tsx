@@ -1,5 +1,7 @@
 "use client";
 
+import { resolveMediaUrl } from "@/lib/media";
+
 interface AvatarDisplayProps {
   name: string;
   avatarUrl?: string | null;
@@ -66,11 +68,13 @@ export default function AvatarDisplay({
     userSelect: "none",
   };
 
-  if (avatarUrl) {
+  const resolvedAvatarUrl = resolveMediaUrl(avatarUrl);
+
+  if (resolvedAvatarUrl) {
     return (
       <div style={containerStyle}>
         <img
-          src={avatarUrl}
+          src={resolvedAvatarUrl}
           alt={name}
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
           onError={(e) => {

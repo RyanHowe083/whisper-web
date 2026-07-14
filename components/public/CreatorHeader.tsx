@@ -7,6 +7,7 @@ import type { CreatorProfileResponse } from "@/lib/types/api";
 import AvatarDisplay from "@/components/AvatarDisplay";
 import { apiClient, ApiError } from "@/lib/api/client";
 import ProfilePeopleDialog from "@/components/profile/ProfilePeopleDialog";
+import { resolveMediaUrl } from "@/lib/media";
 
 interface CreatorHeaderProps {
   creator: CreatorProfileResponse;
@@ -75,8 +76,8 @@ export default function CreatorHeader({
       <div
         style={{
           height: 160,
-          background: creator.coverImageUrl
-            ? `url("${encodeURI(creator.coverImageUrl)}") center/cover no-repeat`
+          background: resolveMediaUrl(creator.coverImageUrl)
+            ? `url("${encodeURI(resolveMediaUrl(creator.coverImageUrl)!)}") center/cover no-repeat`
             : "var(--hero-gradient)",
           borderRadius: "var(--radius-lg) var(--radius-lg) 0 0",
           border: "1px solid var(--border)",

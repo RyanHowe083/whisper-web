@@ -5,7 +5,7 @@ import StudioSidebar from "@/components/creator/StudioSidebar";
 
 export default function CreatorLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isOwnerProfile = pathname === "/creator/view" || pathname === "/creator/live";
+  const isOwnerProfile = pathname === "/creator/view" || pathname === "/creator/live" || pathname === "/creator/profile";
 
   if (isOwnerProfile) {
     return <>{children}</>;

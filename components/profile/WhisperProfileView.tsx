@@ -6,6 +6,9 @@ import { apiClient, ApiError } from "@/lib/api/client";
 import type { ClipResponse, CreatorProfileResponse, PostResponse, ProfileListPageResponse, ProfileListUserResponse, SavedPostsPageResponse } from "@/lib/types/api";
 import PublicTopEight from "@/components/public/PublicTopEight";
 import Link from "next/link";
+import AvatarDisplay from "@/components/AvatarDisplay";
+import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
+import { getMediaType, isRenderableMedia, resolveMediaUrl } from "@/lib/media";
 
 type ProfileTab = "posts" | "media" | "clips" | "saved";
 
@@ -33,9 +36,9 @@ export default function WhisperProfileView(props: Props) {
 
   return <div className="profile-shell">
     <section className="profile-card panel">
-      <div className="profile-cover" style={profile?.coverImageUrl ? { backgroundImage: `url(${profile.coverImageUrl})` } : undefined} />
+      <div className="profile-cover" style={resolveMediaUrl(profile.coverImageUrl) ? { backgroundImage: `url(${resolveMediaUrl(profile.coverImageUrl)})` } : undefined} />
       <div className="profile-main">
-        <span className="profile-avatar"><Avatar name={profile?.displayName} size="xl" /></span>
+        <span className="profile-avatar"><AvatarDisplay name={profile.displayName} avatarUrl={profile.avatarUrl} size={84} borderRadius="50%" /></span>
         <div className="profile-actions"><button className="secondary-cta" type="button" onClick={props.editProfile}>Edit profile</button><button className="icon-button" type="button" onClick={props.openSettings} aria-label="Settings"><Settings /></button></div>
         <h2>{profile?.displayName ?? "Your profile"} {profile?.verified && <Check />}</h2>
         {profile?.username && <small>@{profile.username}</small>}
@@ -129,21 +132,20 @@ function SavedContent({ openLightbox }: { openLightbox: (url: string, title?: st
 }
 
 function PostList({ posts, profile, openLightbox, emptyAction }: { posts: PostResponse[]; profile: CreatorProfileResponse | null; openLightbox: (url: string, title?: string) => void; emptyAction: () => void }) {
-  return <div className="profile-posts">{posts.length ? posts.map((post) => <article className="mini-post panel" key={post.id}><div><Avatar name={profile?.displayName} /><span><strong>{profile?.displayName ?? "Creator"}</strong><small>Public post · {new Date(post.publishedAt ?? post.createdAt).toLocaleDateString()}</small></span></div><p>{post.content}</p>{post.mediaUrl && (isVideo(post.mediaUrl) ? <video className="mini-video" src={post.mediaUrl} controls preload="metadata" /> : <button type="button" className="profile-image-button" onClick={() => openLightbox(post.mediaUrl!, post.title)}><img src={post.mediaUrl} alt={post.title} /></button>)}</article>) : <Empty icon={<Plus />} title="No posts yet" body="Create your first post to share it here." action="Create post" onAction={emptyAction} />}</div>;
+  return <div className="profile-posts">{posts.length ? posts.map((post) => <article className="mini-post panel" key={post.id}><div><Avatar name={profile?.displayName} /><span><strong>{profile?.displayName ?? "Creator"}</strong><small>Public post · {new Date(post.publishedAt ?? post.createdAt).toLocaleDateString()}</small></span></div><p>{post.content}</p>{isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl)) && <MediaRenderer className="mini-media" src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} onClick={getMediaType(post.mediaUrl) === "image" ? () => openLightbox(post.mediaUrl!, post.title) : undefined} />}</article>) : <Empty icon={<Plus />} title="No posts yet" body="Create your first post to share it here." action="Create post" onAction={emptyAction} />}</div>;
 }
 
 function MediaGrid({ posts, openLightbox }: { posts: PostResponse[]; openLightbox: (url: string, title?: string) => void }) {
-  const media = posts.filter((post) => post.mediaUrl);
-  return media.length ? <div className="media-grid">{media.map((post) => isVideo(post.mediaUrl!) ? <video key={post.id} className="media-video" src={post.mediaUrl!} controls preload="metadata" /> : <button key={post.id} type="button" className="profile-media-button" onClick={() => openLightbox(post.mediaUrl!, post.title)}><img className="profile-media-image" src={post.mediaUrl!} alt={post.title} /></button>)}</div> : <Empty icon={<ImageIcon />} title="No media yet" body="Photos and videos from published posts appear here." />;
+  const media = posts.filter((post) => isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl)));
+  return media.length ? <div className="media-grid">{media.map((post) => <MediaRenderer key={post.id} className="profile-grid-media" src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} onClick={getMediaType(post.mediaUrl) === "image" ? () => openLightbox(post.mediaUrl!, post.title) : undefined} />)}</div> : <Empty icon={<ImageIcon />} title="No media yet" body="Photos and videos from published posts appear here." />;
 }
 
 function ClipsGrid({ clips, openLightbox }: { clips: ClipResponse[]; openLightbox: (url: string, title?: string) => void }) {
-  return clips.length ? <div className="clip-grid profile-clips">{clips.map((clip) => <button key={clip.id} type="button" onClick={() => clip.videoUrl && openLightbox(clip.videoUrl, clip.title)}>{clip.thumbnailUrl && <img src={clip.thumbnailUrl} alt="" loading="lazy" />}<h3>{clip.title}</h3>{clip.caption && <small>{clip.caption}</small>}</button>)}</div> : <Empty icon={<Sparkles />} title="No published clips" body="Published clips appear here." />;
+  return clips.length ? <div className="clip-grid profile-clips">{clips.map((clip) => <button key={clip.id} type="button" onClick={() => clip.videoUrl && openLightbox(clip.videoUrl, clip.title)}><ClipPreview videoUrl={clip.videoUrl} thumbnailUrl={clip.thumbnailUrl} title={clip.title} durationSeconds={clip.durationSeconds} /><h3>{clip.title}</h3>{clip.caption && <small>{clip.caption}</small>}</button>)}</div> : <Empty icon={<Sparkles />} title="No published clips" body="Published clips appear here." />;
 }
 
 function Empty({ icon, title, body, action, onAction }: { icon: ReactNode; title: string; body: string; action?: string; onAction?: () => void }) {
   return <div className="empty-state"><span>{icon}</span><h2>{title}</h2><p>{body}</p>{action && <button className="gradient-cta" type="button" onClick={onAction}>{action}</button>}</div>;
 }
 
-function isVideo(url: string) { return /\.(mp4|webm|mov|ogg)(\?|$)/i.test(url); }
 function formatCount(value: number) { return new Intl.NumberFormat(undefined, { notation: value >= 1000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value); }
