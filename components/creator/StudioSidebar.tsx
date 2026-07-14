@@ -11,7 +11,7 @@ import Icon, { type IconName } from "@/components/Icon";
 
 const NAV_ITEMS: { href: string; icon: IconName; label: string }[] = [
   { href: "/creator/view", icon: "profile", label: "My Profile" },
-  { href: "/creator/inbox", icon: "inbox", label: "Just for You" },
+  { href: "/creator/inbox", icon: "inbox", label: "Signal Inbox" },
   { href: "/creator/posts", icon: "home", label: "Posts" },
   { href: "/creator/stitched", icon: "shield", label: "Public Answers" },
   { href: "/creator/live", icon: "live", label: "Live" },

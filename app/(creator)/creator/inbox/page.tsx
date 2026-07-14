@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import SignalInboxPage from "@/components/creator/signal-inbox/SignalInboxPage";
 
-export default function CreatorInboxRedirect() {
-  redirect("/?view=inbox&tab=private");
+export default function CreatorInboxRoute() {
+  return <SignalInboxPage />;
 }

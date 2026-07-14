@@ -46,12 +46,17 @@ The UI consumes these endpoints:
 
 Creator:
 - `GET /api/creator/whispers`
+- `GET /api/creator/signal-inbox`
+- `PATCH /api/creator/signal-inbox/clusters/{clusterId}/status`
+- `PATCH /api/creator/signal-inbox/clusters/status`
 - `POST /api/creator/whispers/{id}/react`
 - `POST /api/creator/whispers/{id}/reply`
 - `POST /api/creator/whispers/{id}/stitch`
 - `POST /api/creator/whispers/{id}/report`
 - `POST /api/creator/whispers/{id}/block`
 - `GET /api/creator/blocks`
+
+Signal Inbox responses contain exact persisted cluster membership counts, confidence, classifier version, review state, and identity-free representative Reply examples. The UI must label low-confidence deterministic groupings and must never imply that an AI provider was used when the backend reports `deterministic-v1`.
 
 Fan:
 - `GET /api/fan/inbox`

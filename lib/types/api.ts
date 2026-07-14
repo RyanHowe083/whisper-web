@@ -311,6 +311,44 @@ export interface SignalScoreExplanationResponse {
   events: SignalScoreEventResponse[];
 }
 
+export type SignalCategory = "QUESTIONS" | "STORIES" | "ADVICE_REQUESTS" | "CRITICISM" | "REPEATED_THEMES" | "POTENTIALLY_HARMFUL" | "OTHER";
+export type SignalClusterStatus = "OPEN" | "REVIEWED" | "ARCHIVED" | "ANSWERED";
+export type SignalInboxSort = "VOLUME" | "RECENCY" | "URGENCY" | "UNANSWERED";
+export type ReplyVisibility = "PUBLIC" | "CREATOR_ONLY";
+
+export interface SignalReplyExampleResponse {
+  replyId: string;
+  postId: string;
+  message: string;
+  visibility: ReplyVisibility;
+  conversationMode: ConversationMode;
+  publicAnswerAllowed: boolean;
+  createdAt: string;
+}
+
+export interface SignalClusterResponse {
+  id: string;
+  category: SignalCategory;
+  representativeText: string;
+  replyCount: number;
+  confidence: number;
+  lowConfidence: boolean;
+  classifierVersion: string;
+  status: SignalClusterStatus;
+  assignedModeratorUserId: string | null;
+  publicAnswerId: string | null;
+  postIds: string[];
+  representativeExamples: SignalReplyExampleResponse[];
+  latestReplyAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SignalInboxPageResponse {
+  clusters: SignalClusterResponse[];
+  nextCursor: string | null;
+}
+
 export interface DirectMessageResponse {
   id: string;
   senderId: string;
