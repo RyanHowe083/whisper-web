@@ -379,6 +379,9 @@ svg { width: 20px; height: 20px; stroke-width: 1.9; flex: 0 0 auto; }
 .top-eight-manager .top-eight-candidates .people-load-more { justify-content: center; width: calc(100% - 24px); margin: 12px; border: 1px solid var(--line); }
 .top-eight-settings { border-top: 1px solid var(--line); padding-top: 22px; }
 .top-eight-settings > label { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; border-bottom: 1px solid var(--line); }
+.top-eight-rotate-action { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.top-eight-rotate-action > span { display: flex; flex-direction: column; gap: 4px; }
+.top-eight-rotate-action small { color: var(--muted); }
 .top-eight-settings > label > span { display: flex; flex-direction: column; gap: 4px; }
 .top-eight-settings small { color: var(--muted); }
 .top-eight-settings input { width: 20px; height: 20px; accent-color: var(--violet); }

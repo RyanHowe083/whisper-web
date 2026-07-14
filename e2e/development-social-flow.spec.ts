@@ -42,7 +42,13 @@ test("development account can use scoped feeds, profile dialogs, Top 8, and serv
   await topEightDialog.getByRole("button", { name: "Save Top 8" }).click();
   await expect(topEightDialog).toBeHidden();
   await page.getByRole("button", { name: "Manage Top 8" }).click();
-  await expect(page.getByRole("dialog", { name: "Manage Top 8" }).locator(".top-eight-edit-row").first().locator("strong")).not.toHaveText(firstName);
+  const reopenedTopEight = page.getByRole("dialog", { name: "Manage Top 8" });
+  await expect(reopenedTopEight.locator(".top-eight-edit-row").first().locator("strong")).not.toHaveText(firstName);
+  page.once("dialog", (dialog) => dialog.accept());
+  await reopenedTopEight.getByRole("button", { name: "Rotate unlocked now" }).click();
+  await expect(reopenedTopEight).toBeHidden();
+  await page.getByRole("button", { name: "Manage Top 8" }).click();
+  await expect(page.getByRole("dialog", { name: "Manage Top 8" }).getByText(/Last rotated/)).toBeVisible();
   await page.getByRole("button", { name: "Close Top 8 manager" }).click();
   await page.locator(".profile-stats").getByRole("button", { name: /Following/ }).click();
   await expect(page.getByRole("dialog", { name: "Following" })).toBeVisible();

@@ -271,6 +271,7 @@ export interface CreatorTopEightResponse {
   publicEnabled: boolean;
   monthlySuggestionsEnabled: boolean;
   automaticRotationEnabled: boolean;
+  lastRotatedAt: string | null;
   members: CreatorTopEightMemberResponse[];
 }
 

@@ -25,6 +25,7 @@ export default function TopEightManagerDialog({ initial, close, saved }: Props) 
   const [monthlySuggestions, setMonthlySuggestions] = useState(initial.monthlySuggestionsEnabled);
   const [automaticRotation, setAutomaticRotation] = useState(initial.automaticRotationEnabled);
   const [saving, setSaving] = useState(false);
+  const [rotating, setRotating] = useState(false);
   const [saveError, setSaveError] = useState("");
   const settingsChanged = publicEnabled !== initial.publicEnabled || monthlySuggestions !== initial.monthlySuggestionsEnabled || automaticRotation !== initial.automaticRotationEnabled;
   const selectionChanged = topEightSelectionChanged(initial.members, selected);
@@ -103,6 +104,17 @@ export default function TopEightManagerDialog({ initial, close, saved }: Props) 
     } finally { setSaving(false); }
   };
 
+  const rotate = async () => {
+    if (saving || rotating || !window.confirm("Replace unlocked positions with the current recommendations?")) return;
+    setRotating(true);
+    setSaveError("");
+    try {
+      saved(await apiClient.post<CreatorTopEightResponse>("/api/creator/top-eight/rotate"));
+    } catch (reason) {
+      setSaveError(reason instanceof ApiError ? reason.message : "Top 8 could not be rotated");
+    } finally { setRotating(false); }
+  };
+
   return <div className="modal-backdrop profile-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) attemptClose(); }}>
     <section ref={ref} tabIndex={-1} className="modal profile-dialog top-eight-manager" role="dialog" aria-modal="true" aria-labelledby="top-eight-manager-title">
       <div className="modal-head"><div><h2 id="top-eight-manager-title">Manage Top 8</h2><p>You choose every member and position.</p></div><button className="icon-button" type="button" onClick={attemptClose} aria-label="Close Top 8 manager"><X /></button></div>
@@ -126,6 +138,7 @@ export default function TopEightManagerDialog({ initial, close, saved }: Props) 
         </section>
 
         <section className="top-eight-settings" aria-labelledby="top-eight-privacy-title"><div className="top-eight-manager-heading"><div><h3 id="top-eight-privacy-title">Visibility and rotation</h3><p>Public display still requires each selected supporter’s opt-in.</p></div></div>
+          <div className="top-eight-rotate-action"><span><strong>Refresh unlocked positions</strong><small>{initial.lastRotatedAt ? `Last rotated ${new Date(initial.lastRotatedAt).toLocaleDateString()}` : "This has not been rotated yet."}</small></span><button className="secondary-cta" type="button" disabled={saving || rotating} onClick={() => void rotate()}>{rotating ? "Rotating…" : "Rotate unlocked now"}</button></div>
           <label><span><strong>Show Top 8 publicly</strong><small>Only opted-in selections appear.</small></span><input type="checkbox" checked={publicEnabled} onChange={(event) => setPublicEnabled(event.target.checked)} /></label>
           <label><span><strong>Monthly suggestions</strong><small>Review new recommendations each month.</small></span><input type="checkbox" checked={monthlySuggestions} onChange={(event) => { setMonthlySuggestions(event.target.checked); if (!event.target.checked) setAutomaticRotation(false); }} /></label>
           <label><span><strong>Automatic monthly rotation</strong><small>Locked positions stay unchanged.</small></span><input type="checkbox" checked={automaticRotation} disabled={!monthlySuggestions} onChange={(event) => setAutomaticRotation(event.target.checked)} /></label>
