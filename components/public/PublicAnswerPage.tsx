@@ -7,6 +7,7 @@ import AppHeader from "@/components/AppHeader";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { PublicAnswerResponse } from "@/lib/types/api";
+import ReportDialog from "@/components/safety/ReportDialog";
 
 export default function PublicAnswerPage({ answerId }: { answerId: string }) {
   const [answer, setAnswer] = useState<PublicAnswerResponse | null>(null);
@@ -75,7 +76,7 @@ export default function PublicAnswerPage({ answerId }: { answerId: string }) {
               <div><button type="button" className={answer.viewerHelpful === true ? "selected" : ""} aria-pressed={answer.viewerHelpful === true} disabled={saving} onClick={() => void feedback(true)}><ThumbsUp /> Helpful <span>{answer.helpfulCount}</span></button><button type="button" className={answer.viewerHelpful === false ? "selected" : ""} aria-pressed={answer.viewerHelpful === false} disabled={saving} onClick={() => void feedback(false)}><ThumbsDown /> Not helpful <span>{answer.notHelpfulCount}</span></button></div>
               {feedbackError && <p role="alert">{feedbackError}</p>}
             </section>
-            <footer>{answer.sourcePostId && <Link className="btn btn-secondary" href={`/c/${answer.creatorId}/p/${answer.sourcePostId}`}>View original post</Link>}<Link className="btn btn-secondary" href={`/c/${answer.creatorId}`}>View creator profile</Link><button className="btn btn-secondary" type="button" onClick={() => void copyLink()}>{copied ? <Check /> : <Link2 />}{copied ? "Link copied" : "Copy link"}</button></footer>
+            <footer>{answer.sourcePostId && <Link className="btn btn-secondary" href={`/c/${answer.creatorId}/p/${answer.sourcePostId}`}>View original post</Link>}<Link className="btn btn-secondary" href={`/c/${answer.creatorId}`}>View creator profile</Link><button className="btn btn-secondary" type="button" onClick={() => void copyLink()}>{copied ? <Check /> : <Link2 />}{copied ? "Link copied" : "Copy link"}</button><ReportDialog targetType="PUBLIC_ANSWER" targetId={answer.id} targetLabel="Public Answer" triggerClassName="btn btn-secondary" /></footer>
           </article>
         )}
       </main>

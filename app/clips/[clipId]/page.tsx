@@ -9,6 +9,7 @@ import { apiClient, ApiError } from "@/lib/api/client";
 import type { ClipResponse } from "@/lib/types/api";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import TimeDisplay from "@/components/TimeDisplay";
+import ReportDialog from "@/components/safety/ReportDialog";
 
 export default function PublicClipPage() {
   const { clipId } = useParams<{ clipId: string }>();
@@ -59,7 +60,7 @@ export default function PublicClipPage() {
     <ClipPreview videoUrl={clip.videoUrl} thumbnailUrl={clip.thumbnailUrl} title={clip.title} durationSeconds={clip.durationSeconds} playable className="clip-detail-media" />
     <section><h1>{clip.title}</h1>{clip.caption && <p>{clip.caption}</p>}<div className="clip-detail-meta"><Link href={`/c/${encodeURIComponent(clip.sourceCreatorId)}`}>View creator profile</Link>{clip.publishedAt && <TimeDisplay iso={clip.publishedAt} />}{clip.durationSeconds && <span>{clip.durationSeconds}s</span>}</div></section>
     {activityError && <div className="studio-error" role="alert">{activityError}</div>}
-    <button onClick={() => void handleCopy()} className="btn btn-secondary btn-sm">{copied ? <Check /> : <Clipboard />}{copied ? "Copied" : "Copy link"}</button>
+    <div className="clip-detail-actions"><button onClick={() => void handleCopy()} className="btn btn-secondary btn-sm">{copied ? <Check /> : <Clipboard />}{copied ? "Copied" : "Copy link"}</button><ReportDialog targetType="CLIP" targetId={clip.id} targetLabel="clip" triggerClassName="btn btn-secondary btn-sm" /></div>
     <aside className="clip-ownership-note"><Shield />Original creator retains ownership. This clip references the creator&apos;s protected recording.</aside>
   </main>;
 }

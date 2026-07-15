@@ -14,6 +14,7 @@ import PublicTopEight from "@/components/public/PublicTopEight";
 import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
 import { getMediaType, isRenderableMedia } from "@/lib/media";
 import RepostCard from "@/components/reposts/RepostCard";
+import ReportDialog from "@/components/safety/ReportDialog";
 
 type FeedEntry =
   | { kind: "post"; date: string; post: PostResponse }
@@ -115,6 +116,18 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
     } finally { setFollowLoading(false); }
   };
 
+  const removePublicAnswer = async (id: string) => {
+    setActionError("");
+    try { await apiClient.delete(`/api/v1/creator/public-answers/${id}`); setStitches((items) => items.filter((item) => item.id !== id)); }
+    catch (caught) { setActionError(caught instanceof ApiError ? caught.message : "The Public Answer could not be removed."); }
+  };
+
+  const removeClip = async (id: string) => {
+    setActionError("");
+    try { await apiClient.delete(`/api/creator/clips/${id}`); setClips((items) => items.filter((item) => item.id !== id)); }
+    catch (caught) { setActionError(caught instanceof ApiError ? caught.message : "The clip could not be removed."); }
+  };
+
   if (loading) return <LoadingSpinner />;
 
   if (!creator) return <main className="page-wrap public-profile-error"><ErrorBanner message={error || "Creator not found."} onRetry={fetchData} /></main>;
@@ -176,6 +189,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
                     {s.publicResponse}
                   </div>
                   <Link className="btn btn-secondary btn-sm public-answer-open" href={`/public-answers/${s.id}`}>Open Public Answer</Link>
+                  {isOwner ? <button type="button" className="safety-report-inline" onClick={() => void removePublicAnswer(s.id)}>Remove Public Answer</button> : <ReportDialog targetType="PUBLIC_ANSWER" targetId={s.id} targetLabel="Public Answer" triggerClassName="safety-report-inline" />}
                 </div>
               </article>
             );
@@ -188,12 +202,13 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
               creatorId={creatorId}
               creatorName={creator?.displayName ?? "Creator"}
               whispersEnabled={creator?.whispersEnabled ?? false}
+              isOwner={isOwner === true}
             />
           );
         })}
       </div>}
       {tab === "media" && <div className="public-media-grid">{posts.filter((post) => isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl))).map((post) => <article key={post.id} className="card"><MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="public-profile-media" /><div className="media-card-title">{post.title}</div></article>)}</div>}
-      {tab === "clips" && <div className="public-clips-grid">{clips.map((clip) => <Link key={clip.id} href={`/clips/${clip.id}`} className="card"><ClipPreview videoUrl={clip.videoUrl} thumbnailUrl={clip.thumbnailUrl} title={clip.title} durationSeconds={clip.durationSeconds} /><div className="media-card-title">{clip.title}</div></Link>)}</div>}
+      {tab === "clips" && <div className="public-clips-grid">{clips.map((clip) => <article key={clip.id} className="card clip-report-card"><Link href={`/clips/${clip.id}`}><ClipPreview videoUrl={clip.videoUrl} thumbnailUrl={clip.thumbnailUrl} title={clip.title} durationSeconds={clip.durationSeconds} /><div className="media-card-title">{clip.title}</div></Link>{isOwner ? <button type="button" className="safety-report-inline" onClick={() => void removeClip(clip.id)}>Remove from profile</button> : <ReportDialog targetType="CLIP" targetId={clip.id} targetLabel="clip" triggerClassName="safety-report-inline" />}</article>)}</div>}
     </main>
   );
 }

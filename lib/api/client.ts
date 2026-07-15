@@ -4,7 +4,9 @@ import { clearAuthState, getAuthState } from "../identity/auth";
 function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   if (process.env.NODE_ENV === "development") {
-    if (getAuthState().userId) return headers;
+    const auth = getAuthState();
+    if (auth.role === "ADMIN" || auth.role === "MODERATOR") headers["X-Admin"] = "true";
+    if (auth.userId) return headers;
     const identity = getDevIdentity();
     if (identity.userId) headers["X-User-Id"] = identity.userId;
     if (identity.creatorId) headers["X-Creator-Id"] = identity.creatorId;

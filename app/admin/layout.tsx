@@ -1,47 +1,25 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getAuthState } from "@/lib/identity/auth";
+import { ShieldCheck } from "lucide-react";
+import AppHeader from "@/components/AppHeader";
+import LoadingSpinner from "@/components/LoadingSpinner";
+import { apiClient, ApiError } from "@/lib/api/client";
+import type { AdminSessionResponse } from "@/lib/types/api";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const authorized = useSyncExternalStore(
-    (callback) => { window.addEventListener("storage", callback); return () => window.removeEventListener("storage", callback); },
-    () => getAuthState().role === "ADMIN",
-    () => false
-  );
+  const [session, setSession] = useState<AdminSessionResponse | null>(null);
+  const [denied, setDenied] = useState(false);
 
-  if (!authorized) {
-    return (
-      <div style={{ padding: 40, textAlign: "center" }}>
-        <p style={{ color: "var(--muted)", fontSize: 14 }}>Admin access required.</p>
-        <Link href="/" style={{ color: "var(--purple)", fontSize: 13 }}>← Go home</Link>
-      </div>
-    );
-  }
+  useEffect(() => {
+    apiClient.get<AdminSessionResponse>("/api/admin/session")
+      .then(setSession)
+      .catch((caught) => {
+        if (caught instanceof ApiError && (caught.status === 401 || caught.status === 403)) setDenied(true);
+        else setDenied(true);
+      });
+  }, []);
 
-  return (
-    <div style={{ display: "flex", minHeight: "calc(100vh - var(--nav-height))" }}>
-      <aside style={{ width: 200, borderRight: "1px solid var(--border)", padding: "24px 0", flexShrink: 0 }}>
-        <nav style={{ display: "flex", flexDirection: "column", gap: 2, padding: "0 12px" }}>
-          {[
-            { href: "/admin", label: "Overview" },
-            { href: "/admin/moderation", label: "Moderation" },
-          ].map(({ href, label }) => (
-            <Link key={href} href={href} style={{
-              padding: "8px 12px", borderRadius: "var(--radius-sm)",
-              fontSize: 13, fontWeight: 500, color: "var(--slate)",
-              textDecoration: "none", transition: "all var(--fast)",
-            }}>
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </aside>
-      <main style={{ flex: 1, padding: 32, overflow: "auto" }}>
-        {children}
-      </main>
-    </div>
-  );
+  return <><AppHeader />{!session && !denied ? <main className="admin-access-state"><LoadingSpinner /></main> : denied ? <main className="admin-access-state"><ShieldCheck /><h1>Admin access required</h1><p>This area is checked by Whisper&apos;s server and is available only to authorized moderators.</p><Link className="btn btn-primary" href="/">Return home</Link></main> : <div className="admin-shell"><aside><div className="admin-identity"><ShieldCheck /><span><strong>Trust &amp; Safety</strong><small>{session?.role.toLowerCase()}</small></span></div><nav><Link href="/admin">Overview</Link><Link href="/admin/moderation">Moderation queue</Link></nav></aside><main>{children}</main></div>}</>;
 }
-

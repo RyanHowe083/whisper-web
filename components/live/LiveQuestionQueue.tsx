@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Check, Film, Pin, Search, Sparkles, X } from "lucide-react";
 import type { LiveWhisperResponse } from "@/lib/types/api";
 import LivePrivateResponse from "@/components/live/LivePrivateResponse";
+import ReportDialog from "@/components/safety/ReportDialog";
 
 interface UpdateRequest {
   status: string;
@@ -26,7 +27,7 @@ export default function LiveQuestionQueue({ questions, error, onRetry, onUpdate,
       <p>{question.message}</p>
       <div className="live-question-capabilities"><span>{question.category.toLowerCase().replaceAll("_", " ")}</span><span>{question.moderationState.toLowerCase()}</span><span>Public Answer {question.publicAnswerConsent ? "allowed" : "denied"}</span><span>Clip {question.clipConsent ? "allowed" : "denied"}</span><span>{question.privateResponseSent ? "Private response sent" : question.canRespondPrivately ? "Private response available" : "No return identity"}</span></div>
       <LivePrivateResponse question={question} onRespond={onRespond} />
-      <footer><span>{question.status.toLowerCase().replaceAll("_", " ")}</span><div><button type="button" onClick={() => void onUpdate(question, { status: question.status, pinned: !question.pinned })} aria-label={question.pinned ? "Unpin question" : "Pin question"}><Pin /></button>{question.status === "WAITING" && <button type="button" onClick={() => void onUpdate(question, { status: "SELECTED" })} aria-label="Select question"><Sparkles /></button>}<button type="button" onClick={() => void onUpdate(question, { status: "ANSWERED" })} aria-label="Mark answered"><Check /></button><button type="button" disabled={!question.clipConsent} onClick={() => void onUpdate(question, { status: "CLIP_CANDIDATE" })} aria-label={question.clipConsent ? "Mark as clip candidate" : "Clip consent was not granted"}><Film /></button><button type="button" onClick={() => void onUpdate(question, { status: "DISMISSED" })} aria-label="Dismiss question"><X /></button></div></footer>
+      <footer><span>{question.status.toLowerCase().replaceAll("_", " ")}</span><div><ReportDialog targetType="LIVE_QUESTION" targetId={question.id} targetLabel="live question" triggerClassName="live-report-action" triggerLabel="Report" /><button type="button" onClick={() => void onUpdate(question, { status: question.status, pinned: !question.pinned })} aria-label={question.pinned ? "Unpin question" : "Pin question"}><Pin /></button>{question.status === "WAITING" && <button type="button" onClick={() => void onUpdate(question, { status: "SELECTED" })} aria-label="Select question"><Sparkles /></button>}<button type="button" onClick={() => void onUpdate(question, { status: "ANSWERED" })} aria-label="Mark answered"><Check /></button><button type="button" disabled={!question.clipConsent} onClick={() => void onUpdate(question, { status: "CLIP_CANDIDATE" })} aria-label={question.clipConsent ? "Mark as clip candidate" : "Clip consent was not granted"}><Film /></button><button type="button" onClick={() => void onUpdate(question, { status: "DISMISSED", moderationState: "REMOVED" })} aria-label="Hide and dismiss question"><X /></button></div></footer>
     </article>)}
   </div>;
 }

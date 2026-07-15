@@ -219,13 +219,50 @@ export interface ModerationFlagItem {
   id: string;
   contentId: string;
   contentType: string;
-  reportedBy: string;
+  reportedBy: string | null;
+  targetAuthorId: string | null;
   reason: string;
   status: string;
+  moderationStatus: string;
   notes: string | null;
+  details: string | null;
+  priority: number;
+  reporterCount: number;
+  automatedScore: number | null;
+  automatedProvider: string | null;
+  previewSuppressed: boolean;
+  preview: string | null;
+  targetCreatedAt: string | null;
+  priorActions: ModerationActionItem[];
   reviewedBy: string | null;
   reviewedAt: string | null;
   createdAt: string;
+}
+
+export interface ModerationActionItem {
+  id: string;
+  actorUserId: string;
+  action: string;
+  reason: string;
+  previousStatus: string;
+  newStatus: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+export type ModerationTargetType = "POST" | "REPLY" | "PUBLIC_ANSWER" | "CLIP" | "LIVE_SESSION" | "LIVE_QUESTION" | "PROFILE" | "DIRECT_MESSAGE" | "MEDIA_ASSET";
+
+export type ReportReason = "SPAM" | "HARASSMENT" | "HATE" | "SEXUAL_CONTENT" | "VIOLENCE" | "SELF_HARM" | "ILLEGAL_ACTIVITY" | "CHILD_SAFETY" | "NON_CONSENSUAL_INTIMATE_CONTENT" | "COPYRIGHT" | "IMPERSONATION" | "PRIVATE_INFORMATION" | "OTHER";
+
+export interface ContentReportReceiptResponse {
+  id: string;
+  status: "RECEIVED";
+  createdAt: string;
+}
+
+export interface AdminSessionResponse {
+  userId: string;
+  role: "ADMIN" | "MODERATOR";
 }
 
 export interface NotificationResponse {

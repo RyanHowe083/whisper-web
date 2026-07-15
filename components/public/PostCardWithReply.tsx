@@ -11,11 +11,24 @@ import TimeDisplay from "@/components/TimeDisplay";
 import MediaRenderer from "@/components/media/MediaRenderer";
 import { getMediaType } from "@/lib/media";
 import ReplyMediaAttachments from "@/components/media/ReplyMediaAttachments";
+import ReportDialog from "@/components/safety/ReportDialog";
 
-function ReplyThread({ postId, refreshKey }: { postId: string; refreshKey: number }) {
+function ReplyThread({ postId, refreshKey, isOwner }: { postId: string; refreshKey: number; isOwner: boolean }) {
   const [replies, setReplies] = useState<ReplyResponse[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [actionId, setActionId] = useState<string | null>(null);
+
+  const creatorAction = async (reply: ReplyResponse, action: "HIDE" | "REMOVE" | "BLOCK") => {
+    setActionId(reply.id);
+    setError(null);
+    try {
+      if (action === "BLOCK") await apiClient.post(`/api/creator/whispers/${reply.id}/block`, { reason: "Blocked from creator space" });
+      else await apiClient.patch(`/api/v1/creator/replies/${reply.id}/visibility`, { action });
+      setReplies((current) => current?.filter((item) => item.id !== reply.id) ?? []);
+    } catch (caught) { setError(caught instanceof ApiError ? caught.message : "The creator action could not be saved."); }
+    finally { setActionId(null); }
+  };
 
   useEffect(() => {
     apiClient.get<ReplyResponse[]>(`/api/v1/posts/${encodeURIComponent(postId)}/replies`)
@@ -36,7 +49,7 @@ function ReplyThread({ postId, refreshKey }: { postId: string; refreshKey: numbe
     </Link> : <strong>Member</strong>}
     <p>{reply.text}</p>
     <ReplyMediaAttachments mediaUrls={reply.mediaUrls} gifUrl={reply.gifUrl} />
-    <TimeDisplay iso={reply.createdAt} />
+    <footer><TimeDisplay iso={reply.createdAt} /><div className="reply-safety-actions">{isOwner && <><button type="button" disabled={actionId === reply.id} onClick={() => void creatorAction(reply, "HIDE")}>Hide</button><button type="button" disabled={actionId === reply.id} onClick={() => void creatorAction(reply, "REMOVE")}>Remove</button><button type="button" disabled={actionId === reply.id || !reply.sender} onClick={() => void creatorAction(reply, "BLOCK")}>Block</button></>}<ReportDialog targetType="REPLY" targetId={reply.id} targetLabel="reply" triggerClassName="safety-report-inline" /></div></footer>
   </article>)}</div>;
 }
 
@@ -45,9 +58,10 @@ interface PostCardWithReplyProps {
   creatorId: string;
   creatorName: string;
   whispersEnabled: boolean;
+  isOwner?: boolean;
 }
 
-export default function PostCardWithReply({ post, creatorName, whispersEnabled }: PostCardWithReplyProps) {
+export default function PostCardWithReply({ post, creatorId, creatorName, whispersEnabled, isOwner = false }: PostCardWithReplyProps) {
   const [message, setMessage] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [allowPublicAnswer, setAllowPublicAnswer] = useState(false);
@@ -56,6 +70,7 @@ export default function PostCardWithReply({ post, creatorName, whispersEnabled }
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [owner, setOwner] = useState(isOwner);
   const identity = getDevIdentity();
   const auth = getAuthState();
   const isLoggedIn = !!(auth.userId || identity.userId);
@@ -64,6 +79,11 @@ export default function PostCardWithReply({ post, creatorName, whispersEnabled }
   const modeLabel = conversationModeOptions.find((option) => option.value === mode)?.label ?? "Public Replies";
   const privateMode = mode === "JUST_CREATOR";
   const repliesOpen = whispersEnabled && mode !== "DISABLED";
+
+  useEffect(() => {
+    if (isOwner) return;
+    apiClient.get<{ id: string }>("/api/creator/profile").then((profile) => setOwner(profile.id === creatorId)).catch(() => setOwner(false));
+  }, [creatorId, isOwner]);
 
   const handleSubmit = useCallback(async (event: React.FormEvent) => {
     event.preventDefault();
@@ -97,12 +117,12 @@ export default function PostCardWithReply({ post, creatorName, whispersEnabled }
     <div className="post-with-replies-content">
       <header className="post-with-replies-header">
         <h3>{post.title}</h3>
-        <TimeDisplay iso={post.publishedAt ?? post.createdAt} />
+        <div><TimeDisplay iso={post.publishedAt ?? post.createdAt} /><ReportDialog targetType="POST" targetId={post.id} targetLabel="post" triggerClassName="safety-report-inline" /></div>
       </header>
       {post.mediaUrl && <div className="post-media"><MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="public-profile-media" fallbackLabel="Post media unavailable" /></div>}
       <div className="post-copy">{isLong && !expanded ? `${post.content.slice(0, previewLength)}…` : post.content}</div>
       {isLong && <button type="button" className="text-button" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : "Read more"}</button>}
-      {!privateMode && mode !== "DISABLED" && <ReplyThread postId={post.id} refreshKey={refreshKey} />}
+      {!privateMode && mode !== "DISABLED" && <ReplyThread postId={post.id} refreshKey={refreshKey} isOwner={owner} />}
     </div>
 
     {repliesOpen && isLoggedIn && <div className="reply-composer">
