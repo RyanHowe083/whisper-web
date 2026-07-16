@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Flag, X } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { ContentReportReceiptResponse, ModerationTargetType, ReportReason } from "@/lib/types/api";
@@ -80,7 +81,7 @@ export default function ReportDialog({ targetType, targetId, targetLabel, trigge
 
   return <>
     <button type="button" className={triggerClassName} onClick={() => setOpen(true)} aria-haspopup="dialog"><Flag />{triggerLabel}</button>
-    {open && <div className="safety-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) close(); }}>
+    {open && createPortal(<div className="safety-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) close(); }}>
       <div className="safety-modal" role="dialog" aria-modal="true" aria-labelledby={`report-${targetId}-title`} tabIndex={-1} ref={dialogRef}>
         <header><div><span className="eyebrow"><Flag /> Safety</span><h2 id={`report-${targetId}-title`}>Report {targetLabel}</h2></div><button type="button" className="icon-button" onClick={close} aria-label="Close report dialog"><X /></button></header>
         {received ? <div className="report-received" role="status"><Check /><h3>Report received</h3><p>Thanks for helping keep Whisper safe. The person you reported will not see who submitted this report.</p><button type="button" className="btn btn-primary" onClick={close}>Done</button></div> : <form onSubmit={submit}>
@@ -94,6 +95,6 @@ export default function ReportDialog({ targetType, targetId, targetLabel, trigge
           <footer><button type="button" className="btn btn-secondary" onClick={close}>Cancel</button><button type="submit" className="btn btn-danger" disabled={!reason || sending}>{sending ? "Submitting…" : "Submit report"}</button></footer>
         </form>}
       </div>
-    </div>}
+    </div>, document.body)}
   </>;
 }

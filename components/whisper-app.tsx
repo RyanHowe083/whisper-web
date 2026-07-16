@@ -72,6 +72,7 @@ function Thumb({ index = 0, className = "", children }: { index?: number; classN
 }
 
 function IconButton({ label, children, onClick, className = "", pressed }: { label: string; children: ReactNode; onClick?: () => void; className?: string; pressed?: boolean }) {
+  if (!onClick) return null;
   return (
     <button className={`icon-button ${className}`} onClick={onClick} aria-label={label} aria-pressed={pressed} type="button">
       {children}
@@ -659,13 +660,19 @@ function PostCard({ post, creatorName, creatorAvatarUrl, onMedia, onThread, noti
 
   const share = async () => {
     const url = `${window.location.origin}/c/${post.creatorId}/p/${post.id}`;
-    const nativeShare = typeof navigator.share === "function";
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: post.title, url });
+        notify("Share sheet opened");
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
     try {
-      if (nativeShare) await navigator.share({ title: post.title, url });
-      else await navigator.clipboard.writeText(url);
-      notify(nativeShare ? "Share sheet opened" : "Post link copied");
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
+      await navigator.clipboard.writeText(url);
+      notify("Post link copied");
+    } catch {
       notify("The post link could not be shared");
     }
   };

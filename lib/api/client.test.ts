@@ -47,4 +47,22 @@ describe("api client authentication recovery", () => {
       expect.objectContaining({ "X-User-Id": "demo-user", "X-Creator-Id": "demo-creator" }),
     ]);
   });
+
+  it("never derives staff authorization headers from browser state", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubGlobal("localStorage", storage({
+      whisper_auth_user_id: "local-user",
+      whisper_auth_role: "ADMIN",
+    }));
+    vi.stubGlobal("document", { cookie: "" });
+    vi.stubGlobal("window", { dispatchEvent: vi.fn(), location: { search: "" } });
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ role: "ADMIN" }), { status: 200 })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiClient.get("/api/admin/session");
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/admin/session", expect.objectContaining({
+      headers: expect.not.objectContaining({ "X-Admin": expect.anything() }),
+    }));
+  });
 });

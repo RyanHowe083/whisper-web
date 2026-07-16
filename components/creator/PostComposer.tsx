@@ -152,17 +152,17 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
     <div className="card-surface" style={{ overflow: "hidden" }}>
       <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h3 style={{ fontSize: 15, fontWeight: 750, color: "var(--ink)", margin: 0 }}>New Post</h3>
-        <button onClick={handleCancel} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: "var(--muted)", lineHeight: 1, padding: "0 4px" }}>×</button>
+        <button onClick={handleCancel} type="button" aria-label="Close post composer" style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: "var(--muted)", lineHeight: 1, padding: "0 4px" }}>×</button>
       </div>
       <div style={{ padding: "18px 20px" }}>
         {error && <div role="alert" style={{ marginBottom: 14, padding: "10px 14px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--danger)" }}>{error}{createdWithoutMedia && <button className="btn btn-secondary btn-sm" style={{ marginTop: 10 }} type="button" disabled={uploading || !mediaFile} onClick={() => void retryMediaUpload()}>Retry media and publish</button>}</div>}
         <div style={{ marginBottom: 14 }}>
-          <label className="field-label">Title</label>
-          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's this post about?" className="field-input" maxLength={200} />
+          <label className="field-label" htmlFor="post-title">Title</label>
+          <input id="post-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's this post about?" className="field-input" maxLength={200} />
         </div>
         <div style={{ marginBottom: 14 }}>
-          <label className="field-label">Content</label>
-          <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={5} placeholder="Write something your audience can respond to…" className="field-textarea" maxLength={5000} />
+          <label className="field-label" htmlFor="post-content">Content</label>
+          <textarea id="post-content" value={content} onChange={(e) => setContent(e.target.value)} rows={5} placeholder="Write something your audience can respond to…" className="field-textarea" maxLength={5000} />
           <div style={{ marginTop: 5, textAlign: "right", color: "var(--faint)", fontSize: 12 }}>{content.length}/5000</div>
         </div>
         <div style={{ marginBottom: 18 }}>
@@ -186,6 +186,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
               <button
                 onClick={removeMedia}
                 type="button"
+                aria-label="Remove selected media"
                 style={{ position: "absolute", top: 6, right: 6, background: "rgba(0,0,0,.65)", border: "none", borderRadius: "50%", width: 26, height: 26, cursor: "pointer", color: "#fff", fontSize: 16, lineHeight: "26px", textAlign: "center" as const, padding: 0 }}
               >×</button>
             </div>
@@ -199,6 +200,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
               </span>
               <input
                 type="file"
+                aria-label="Attach image or video"
                 accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"
                 onChange={handleFileChange}
                 style={{
