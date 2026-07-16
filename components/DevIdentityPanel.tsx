@@ -135,7 +135,7 @@ export default function DevIdentityPanel() {
 
   const quickLinks = demoCtx
     ? [
-        { label: "Fan Inbox", href: demoCtx.fanInboxUrl },
+        { label: "Member Inbox", href: demoCtx.fanInboxUrl },
         { label: "Creator Inbox", href: demoCtx.creatorInboxUrl },
         { label: "Creator Posts", href: demoCtx.creatorPostsUrl },
           { label: "Creator Public Answers", href: demoCtx.creatorStitchedUrl },

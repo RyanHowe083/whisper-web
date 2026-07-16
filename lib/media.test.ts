@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getMediaType, isRenderableMedia, resolveMediaUrl } from "./media";
+import { getMediaType, isRenderableMedia, postMediaUrls, resolveMediaUrl } from "./media";
 
 describe("media utilities", () => {
   it("normalizes backend media paths to the frontend origin", () => {
@@ -30,5 +30,11 @@ describe("media utilities", () => {
     expect(isRenderableMedia({ url: "/uploads/posts/asset", contentType: "video/mp4" })).toBe(true);
     expect(isRenderableMedia("/uploads/posts/asset")).toBe(false);
     expect(isRenderableMedia("about:blank", "image")).toBe(false);
+  });
+
+  it("prefers ordered carousel attachments and falls back to legacy media", () => {
+    expect(postMediaUrls({ mediaUrl: "/uploads/legacy.png", mediaUrls: ["/uploads/one.png", "/uploads/two.png", "/uploads/one.png"] }))
+      .toEqual(["/uploads/one.png", "/uploads/two.png"]);
+    expect(postMediaUrls({ mediaUrl: "/uploads/legacy.png" })).toEqual(["/uploads/legacy.png"]);
   });
 });

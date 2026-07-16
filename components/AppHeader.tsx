@@ -47,7 +47,7 @@ export default function AppHeader() {
   const auth = useSyncExternalStore(subscribe, getAuthSnap, getAuthServerSnap);
 
   const isAuthenticated = !!(auth.userId || identity.userId);
-  const resolvedItems = navItems.map((item) => item.label === "Profile" && !isAuthenticated ? { ...item, href: "/login" } : item);
+  const resolvedItems = navItems;
 
   return (
     <>
@@ -82,7 +82,7 @@ export default function AppHeader() {
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {resolvedItems.map((item) => <Link key={item.label} href={item.href} className={`nav-link ${item.match(pathname) ? "active" : ""}`} aria-current={item.match(pathname) ? "page" : undefined}><Icon name={item.icon} width={20} height={20} />{item.label}</Link>)}
       </nav>
-      {isAuthenticated && <Link href="/?compose=1" className="mobile-create" aria-label="Create a post"><Icon name="plus" width={24} height={24} /></Link>}
+      <Link href="/?compose=1" className="mobile-create" aria-label="Create"><Icon name="plus" width={24} height={24} /></Link>
     </>
   );
 }

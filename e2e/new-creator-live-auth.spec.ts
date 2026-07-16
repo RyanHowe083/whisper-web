@@ -34,6 +34,6 @@ test("stale creator UI state returns to sign in before live setup", async ({ pag
   });
   await page.goto("/creator/live");
   await expect(page).toHaveURL(/\/login\?reason=session-required&returnTo=\/creator\/live$/);
-  await expect(page.getByText("Sign in with your creator account to go live.")).toBeVisible();
+  await expect(page.getByText("Sign in to use your creator tools and go live.")).toBeVisible();
   await expect(page.getByText("Authentication required")).toHaveCount(0);
 });

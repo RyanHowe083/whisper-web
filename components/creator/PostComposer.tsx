@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, ImagePlus, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
 import { conversationModeOptions, postAudienceOptions } from "@/lib/conversation";
-import type { ConversationMode, PostAudience, PostCreateRequest, PostResponse, UploadMediaResponse } from "@/lib/types/api";
+import type { ConversationMode, PostAudience, PostCreateRequest, PostResponse } from "@/lib/types/api";
 import MediaRenderer from "@/components/media/MediaRenderer";
 
 interface PostComposerProps {
@@ -16,13 +17,12 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
   const [content, setContent] = useState("");
   const [conversationMode, setConversationMode] = useState<ConversationMode>("PUBLIC");
   const [audience, setAudience] = useState<PostAudience>("PUBLIC");
+  const [media, setMedia] = useState<File[]>([]);
+  const [draftPost, setDraftPost] = useState<PostResponse | null>(null);
+  const [uploadedCount, setUploadedCount] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mediaFile, setMediaFile] = useState<File | null>(null);
-  const [mediaPreview, setMediaPreview] = useState<string | null>(null);
-  const [mediaType, setMediaType] = useState<"image" | "video" | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [createdWithoutMedia, setCreatedWithoutMedia] = useState<PostResponse | null>(null);
+  const previews = useMemo(() => media.map((file) => URL.createObjectURL(file)), [media]);
 
   useEffect(() => {
     const draft = localStorage.getItem("whisper_post_draft");
@@ -33,9 +33,7 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
       setContent(parsed.content ?? "");
       setConversationMode(parsed.conversationMode ?? "PUBLIC");
       setAudience(parsed.audience ?? "PUBLIC");
-    } catch {
-      localStorage.removeItem("whisper_post_draft");
-    }
+    } catch { localStorage.removeItem("whisper_post_draft"); }
   }, []);
 
   useEffect(() => {
@@ -43,186 +41,75 @@ export default function PostComposer({ onCreated, onCancel }: PostComposerProps)
     return () => window.clearTimeout(timeout);
   }, [audience, content, conversationMode, title]);
 
-  useEffect(() => () => { if (mediaPreview) URL.revokeObjectURL(mediaPreview); }, [mediaPreview]);
+  useEffect(() => () => previews.forEach(URL.revokeObjectURL), [previews]);
 
-  const canSubmit = title.trim().length > 0 && content.trim().length > 0 && !submitting && !uploading;
-
-  const resetComposer = () => {
+  const reset = () => {
     setTitle("");
     setContent("");
-    setCreatedWithoutMedia(null);
-    localStorage.removeItem("whisper_post_draft");
-    removeMedia();
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const isVideo = file.type === "video/mp4" || file.type === "video/webm";
-    const isImage = ["image/jpeg", "image/png", "image/gif", "image/webp"].includes(file.type);
-    if (!isVideo && !isImage) {
-      setError("Only image or video files are accepted.");
-      return;
-    }
-    const limit = isVideo ? 50 : 10;
-    if (file.size > limit * 1024 * 1024) {
-      setError(`${isVideo ? "Video" : "Images"} must be ${limit} MB or smaller.`);
-      return;
-    }
-    if (mediaPreview) URL.revokeObjectURL(mediaPreview);
-    setMediaFile(file);
-    setMediaType(isVideo ? "video" : "image");
-    setMediaPreview(URL.createObjectURL(file));
+    setMedia([]);
+    setDraftPost(null);
+    setUploadedCount(0);
     setError(null);
+    localStorage.removeItem("whisper_post_draft");
   };
 
-  const removeMedia = () => {
-    if (mediaPreview) URL.revokeObjectURL(mediaPreview);
-    setMediaFile(null);
-    setMediaPreview(null);
-    setMediaType(null);
+  const chooseMedia = (files: File[]) => {
+    const supported = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+    if (files.some((file) => !supported.has(file.type))) return setError("Choose JPG, PNG, GIF, or WebP images.");
+    if (files.some((file) => file.size > 10 * 1024 * 1024)) return setError("Each image must be 10 MB or smaller.");
+    if (media.length + files.length > 10) return setError("A carousel can contain up to 10 images.");
+    setError(null);
+    setMedia([...media, ...files]);
   };
 
-  const handleSubmit = async () => {
-    if (!canSubmit) return;
+  const move = (index: number, direction: -1 | 1) => {
+    if (draftPost) return;
+    const target = index + direction;
+    if (target < 0 || target >= media.length) return;
+    const next = [...media];
+    [next[index], next[target]] = [next[target], next[index]];
+    setMedia(next);
+  };
+
+  const publish = async () => {
+    if ((!content.trim() && media.length === 0) || submitting) return;
     setSubmitting(true);
     setError(null);
+    let post = draftPost;
+    let completed = uploadedCount;
     try {
-      const created = await apiClient.post<PostResponse>("/api/creator/posts", {
-        title: title.trim(),
-        content: content.trim(),
-        conversationMode,
-        audience,
-      } as PostCreateRequest);
-
-      if (mediaFile) {
-        setUploading(true);
-        try {
-          const uploaded = await apiClient.upload<UploadMediaResponse>(
-            `/api/creator/posts/${created.id}/media`,
-            mediaFile,
-            "file"
-          );
-          created.mediaUrl = uploaded.publicUrl;
-        } catch (uploadError) {
-          setCreatedWithoutMedia(created);
-          setError(uploadError instanceof ApiError ? `Your draft is safe, but the media upload failed: ${uploadError.message}` : "Your draft is safe, but the media upload failed.");
-          onCreated(created);
-          return;
-        } finally {
-          setUploading(false);
-        }
+      if (!post) {
+        post = await apiClient.post<PostResponse>("/api/creator/posts", {
+          title: title.trim() || (media.length > 1 ? "Photo carousel" : media.length ? "Photo" : content.trim().slice(0, 80)),
+          content: content.trim(),
+          conversationMode,
+          audience,
+        } as PostCreateRequest);
+        setDraftPost(post);
       }
-      const published = await apiClient.patch<PostResponse>(`/api/creator/posts/${created.id}/publish`);
-      resetComposer();
+      for (let index = completed; index < media.length; index += 1) {
+        await apiClient.upload(`/api/creator/posts/${post.id}/media`, media[index]);
+        completed = index + 1;
+        setUploadedCount(completed);
+      }
+      const published = await apiClient.patch<PostResponse>(`/api/creator/posts/${post.id}/publish`);
+      reset();
       onCreated(published);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create post.");
-    } finally {
-      setSubmitting(false);
-    }
+    } catch (reason) {
+      setError(`${post ? "Your draft is safe. " : ""}${reason instanceof ApiError ? reason.message : "The post could not be published."}`);
+    } finally { setSubmitting(false); }
   };
 
-  const handleCancel = () => {
-    setCreatedWithoutMedia(null);
-    setTitle("");
-    setContent("");
-    setError(null);
-    removeMedia();
-    if (onCancel) onCancel();
-  };
-
-  const retryMediaUpload = async () => {
-    if (!createdWithoutMedia || !mediaFile) return;
-    setUploading(true);
-    setError(null);
-    try {
-      await apiClient.upload<UploadMediaResponse>(`/api/creator/posts/${createdWithoutMedia.id}/media`, mediaFile, "file");
-      const published = await apiClient.patch<PostResponse>(`/api/creator/posts/${createdWithoutMedia.id}/publish`);
-      resetComposer();
-      onCreated(published);
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Media could not be uploaded. Your post is still a draft.");
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  return (
-    <div className="card-surface" style={{ overflow: "hidden" }}>
-      <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h3 style={{ fontSize: 15, fontWeight: 750, color: "var(--ink)", margin: 0 }}>New Post</h3>
-        <button onClick={handleCancel} type="button" aria-label="Close post composer" style={{ background: "none", border: "none", cursor: "pointer", fontSize: 18, color: "var(--muted)", lineHeight: 1, padding: "0 4px" }}>×</button>
-      </div>
-      <div style={{ padding: "18px 20px" }}>
-        {error && <div role="alert" style={{ marginBottom: 14, padding: "10px 14px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius-sm)", fontSize: 13, color: "var(--danger)" }}>{error}{createdWithoutMedia && <button className="btn btn-secondary btn-sm" style={{ marginTop: 10 }} type="button" disabled={uploading || !mediaFile} onClick={() => void retryMediaUpload()}>Retry media and publish</button>}</div>}
-        <div style={{ marginBottom: 14 }}>
-          <label className="field-label" htmlFor="post-title">Title</label>
-          <input id="post-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What's this post about?" className="field-input" maxLength={200} />
-        </div>
-        <div style={{ marginBottom: 14 }}>
-          <label className="field-label" htmlFor="post-content">Content</label>
-          <textarea id="post-content" value={content} onChange={(e) => setContent(e.target.value)} rows={5} placeholder="Write something your audience can respond to…" className="field-textarea" maxLength={5000} />
-          <div style={{ marginTop: 5, textAlign: "right", color: "var(--faint)", fontSize: 12 }}>{content.length}/5000</div>
-        </div>
-        <div style={{ marginBottom: 18 }}>
-          <label className="field-label" htmlFor="conversation-mode">Conversation</label>
-          <select id="conversation-mode" className="field-input" value={conversationMode} onChange={(event) => setConversationMode(event.target.value as ConversationMode)}>
-            {conversationModeOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
-          </select>
-          <div style={{ marginTop: 6, color: "var(--muted)", fontSize: 12 }}>{conversationModeOptions.find((option) => option.value === conversationMode)?.detail}</div>
-        </div>
-        <div style={{ marginBottom: 18 }}>
-          <label className="field-label" htmlFor="post-audience">Who can view this post?</label>
-          <select id="post-audience" className="field-input" value={audience} onChange={(event) => setAudience(event.target.value as PostAudience)}>
-            {postAudienceOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
-          </select>
-        </div>
-        <div style={{ marginBottom: 18 }}>
-          <div className="field-label" style={{ marginBottom: 8 }}>Media (optional)</div>
-          {mediaPreview ? (
-            <div style={{ position: "relative", display: "inline-block", maxWidth: "100%" }}>
-              <MediaRenderer src={mediaPreview} type={mediaType ?? "unknown"} alt="Selected media preview" className="composer-media-preview" />
-              <button
-                onClick={removeMedia}
-                type="button"
-                aria-label="Remove selected media"
-                style={{ position: "absolute", top: 6, right: 6, background: "rgba(0,0,0,.65)", border: "none", borderRadius: "50%", width: 26, height: 26, cursor: "pointer", color: "#fff", fontSize: 16, lineHeight: "26px", textAlign: "center" as const, padding: 0 }}
-              >×</button>
-            </div>
-          ) : (
-            <div style={{ position: "relative", display: "inline-flex" }}>
-              <span
-                className="btn btn-ghost btn-sm"
-                style={{ display: "inline-flex", alignItems: "center", gap: 6, pointerEvents: "none" }}
-              >
-                📎 Attach Image or Video
-              </span>
-              <input
-                type="file"
-                aria-label="Attach image or video"
-                accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"
-                onChange={handleFileChange}
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  opacity: 0,
-                  cursor: "pointer",
-                  width: "100%",
-                  height: "100%",
-                  fontSize: 0,
-                }}
-              />
-            </div>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={handleSubmit} disabled={!canSubmit || Boolean(createdWithoutMedia)} className="btn btn-primary" style={{ flex: 1 }}>
-            {uploading ? "Uploading…" : submitting ? "Publishing…" : "Publish Post"}
-          </button>
-          <button onClick={handleCancel} className="btn btn-ghost" type="button">Cancel</button>
-        </div>
-      </div>
+  return <div className="card-surface post-composer-card">
+    <header><h3>New Post</h3><button type="button" aria-label="Close post composer" onClick={() => { reset(); onCancel?.(); }}><X /></button></header>
+    <div className="post-composer-fields">
+      {error && <div className="inline-error" role="alert">{error}{draftPost && <button className="btn btn-secondary btn-sm" type="button" disabled={submitting} onClick={() => void publish()}>Retry upload</button>}</div>}
+      <label className="field-label">Title <span>Optional</span><input className="field-input" value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} placeholder="Add a title" /></label>
+      <label className="field-label">Caption or text <span>Optional with photos</span><textarea className="field-textarea" value={content} maxLength={5000} rows={5} onChange={(event) => setContent(event.target.value)} placeholder="Share a thought, update, or story…" /></label>
+      {previews.length > 0 && <div className="carousel-composer-preview">{previews.map((url, index) => <div key={url}><MediaRenderer src={url} type="image" alt={`Selected image ${index + 1}`} /><span>{index + 1}</span><div><button type="button" disabled={Boolean(draftPost) || index === 0} onClick={() => move(index, -1)} aria-label="Move image earlier"><ChevronLeft /></button><button type="button" disabled={Boolean(draftPost) || index === media.length - 1} onClick={() => move(index, 1)} aria-label="Move image later"><ChevronRight /></button><button type="button" disabled={Boolean(draftPost)} onClick={() => setMedia(media.filter((_, itemIndex) => itemIndex !== index))} aria-label="Remove image"><X /></button></div></div>)}</div>}
+      {!draftPost && <label className="post-image-picker"><ImagePlus /><span><strong>{media.length ? "Add more photos" : "Add photos"}</strong><small>Up to 10 images · 10 MB each</small></span><input className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp" onChange={(event) => chooseMedia(Array.from(event.target.files ?? []))} /></label>}
+      <div className="composer-permission-grid"><label className="field-label">Who can reply?<select className="field-input" value={conversationMode} onChange={(event) => setConversationMode(event.target.value as ConversationMode)}>{conversationModeOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select><small>{conversationModeOptions.find((option) => option.value === conversationMode)?.detail}</small></label><label className="field-label">Who can view?<select className="field-input" value={audience} onChange={(event) => setAudience(event.target.value as PostAudience)}>{postAudienceOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label></div>
+      <footer><button className="btn btn-primary" type="button" disabled={(!content.trim() && media.length === 0) || submitting} onClick={() => void publish()}>{submitting ? uploadedCount < media.length ? `Uploading ${uploadedCount + 1}/${media.length}…` : "Publishing…" : "Publish Post"}</button><button className="btn btn-ghost" type="button" onClick={() => { reset(); onCancel?.(); }}>Cancel</button></footer>
     </div>
-  );
+  </div>;
 }

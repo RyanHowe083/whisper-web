@@ -38,8 +38,8 @@ export default function ProfileSetupPage() {
       <div style={{ width: "100%", maxWidth: 480 }}>
         <div style={{ textAlign: "center" as const, marginBottom: 32 }}>
           <div style={{ fontSize: 32, fontWeight: 900, color: "var(--purple)", letterSpacing: "-.05em", marginBottom: 8 }}>Whisper</div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 6 }}>Customize Your Profile</h1>
-          <p style={{ fontSize: 14, color: "var(--muted)" }}>This is how others will see you. You can update it anytime in Settings.</p>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: "var(--ink)", letterSpacing: "-.03em", marginBottom: 6 }}>Activate Creator Tools</h1>
+          <p style={{ fontSize: 14, color: "var(--muted)" }}>Keep your existing account and unlock Live, Public Answers, Reply management, and Top 8.</p>
         </div>
         {error && (
           <div style={{ padding: "12px 16px", background: "var(--danger-soft)", border: "1px solid var(--danger-border)", borderRadius: "var(--radius)", color: "var(--danger)", fontSize: 14, marginBottom: 20 }}>
@@ -83,12 +83,12 @@ export default function ProfileSetupPage() {
             />
           </div>
           <button type="submit" disabled={loading || !displayName.trim()} className="btn btn-primary btn-full" style={{ marginTop: 4 }}>
-            {loading ? "Saving…" : "Save Profile"}
+            {loading ? "Activating…" : "Activate Creator Tools"}
           </button>
         </form>
         <p style={{ marginTop: 16, fontSize: 13, color: "var(--faint)", textAlign: "center" as const }}>
-          <button onClick={() => router.push("/home")} style={{ background: "none", border: "none", color: "var(--purple)", fontWeight: 600, cursor: "pointer", fontSize: 13 }}>
-            Skip for now
+          <button onClick={() => router.push("/?view=profile")} style={{ background: "none", border: "none", color: "var(--purple)", fontWeight: 600, cursor: "pointer", fontSize: 13 }}>
+            Not now
           </button>
         </p>
       </div>

@@ -18,7 +18,7 @@ export default function LoginPage() {
   useEffect(() => {
     const reason = new URLSearchParams(window.location.search).get("reason");
     if (reason === "session-expired") setNotice("Your session expired. Sign in again to go live.");
-    if (reason === "session-required") setNotice("Sign in with your creator account to go live.");
+    if (reason === "session-required") setNotice("Sign in to use your creator tools and go live.");
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -63,11 +63,11 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="card-surface" style={{ padding: "28px 24px", display: "flex", flexDirection: "column" as const, gap: 16 }}>
           <div>
             <label className="field-label" htmlFor="login-email">Email</label>
-            <input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="field-input" placeholder="you@example.com" />
+            <input id="login-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" className="field-input" placeholder="you@example.com" />
           </div>
           <div>
             <label className="field-label" htmlFor="login-password">Password</label>
-            <input id="login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required className="field-input" placeholder="••••••••" />
+            <input id="login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" className="field-input" placeholder="••••••••" />
           </div>
           <button type="submit" disabled={loading} className="btn btn-primary btn-full" style={{ marginTop: 4 }}>
             {loading ? "Signing in…" : "Sign In"}

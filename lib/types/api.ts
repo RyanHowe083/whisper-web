@@ -31,6 +31,7 @@ export interface PostResponse {
   title: string;
   content: string;
   mediaUrl: string | null;
+  mediaUrls?: string[];
   published: boolean;
   createdAt: string;
   publishedAt: string | null;
@@ -54,9 +55,9 @@ export interface RepostResponse {
   originalCreator: RepostCreatorResponse;
 }
 
-export type ConversationMode = "PUBLIC" | "JUST_CREATOR" | "CREATOR_CURATED" | "FOLLOWERS_ONLY" | "TOP_8_ONLY" | "SUPPORTERS_ONLY" | "DISABLED";
+export type ConversationMode = "PUBLIC" | "JUST_CREATOR" | "CREATOR_CURATED" | "FOLLOWERS_ONLY" | "FRIENDS_ONLY" | "TOP_8_ONLY" | "SUPPORTERS_ONLY" | "DISABLED";
 
-export type PostAudience = "PUBLIC" | "FOLLOWERS" | "TOP_8" | "SUPPORTERS";
+export type PostAudience = "PUBLIC" | "FOLLOWERS" | "FRIENDS" | "TOP_8" | "SUPPORTERS";
 
 export interface ReplyResponse {
   id: string;
@@ -93,6 +94,7 @@ export interface CreatorProfileResponse {
   followerCount?: number;
   followingCount?: number;
   username?: string;
+  creatorToolsEnabled?: boolean;
 }
 
 export interface PostCreateRequest {
@@ -209,6 +211,10 @@ export interface ClipResponse {
   startTimeSeconds: number | null;
   endTimeSeconds: number | null;
   durationSeconds: number | null;
+  sourceType?: "DIRECT_UPLOAD" | "LIVE_REPLAY";
+  creatorDisplayName?: string | null;
+  creatorAvatarUrl?: string | null;
+  viewCount?: number;
 }
 
 export interface UploadMediaResponse {
@@ -289,6 +295,7 @@ export interface FeedItemResponse {
   title: string | null;
   previewText: string | null;
   mediaPreviewUrl: string | null;
+  mediaUrls?: string[];
   createdAt: string;
   rankReasonLabel: string | null;
   rankReasonCode: "YOUR_POST" | "FOLLOW_CREATOR" | "FOLLOW_TOPIC" | "SIMILAR_LIKES" | "CREATOR_DISCOVERY" | null;

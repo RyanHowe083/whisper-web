@@ -9,8 +9,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
 import EmptyState from "@/components/EmptyState";
 import TimeDisplay from "@/components/TimeDisplay";
-import MediaRenderer from "@/components/media/MediaRenderer";
-import { getMediaType } from "@/lib/media";
+import PostMediaCarousel from "@/components/media/PostMediaCarousel";
 
 function PostWithReplies({ post, onTogglePublish }: { post: PostResponse; onTogglePublish: (e: React.MouseEvent, post: PostResponse) => void }) {
   const [replies, setReplies] = useState<WhisperResponse[]>([]);
@@ -38,7 +37,7 @@ function PostWithReplies({ post, onTogglePublish }: { post: PostResponse; onTogg
           <p style={{ fontSize: 14, color: "var(--muted)", margin: 0, lineHeight: 1.55, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" }}>
             {post.content}
           </p>
-          {post.mediaUrl && <MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="creator-post-media" fallbackLabel="Post media unavailable" />}
+          <PostMediaCarousel mediaUrl={post.mediaUrl} mediaUrls={post.mediaUrls} title={post.title} className="creator-post-media" />
         </div>
         <div style={{ display: "flex", flexDirection: "column" as const, alignItems: "flex-end", gap: 8, flexShrink: 0 }}>
           <TimeDisplay iso={post.createdAt} />

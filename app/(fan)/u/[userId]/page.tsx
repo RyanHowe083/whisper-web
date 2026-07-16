@@ -37,7 +37,7 @@ export default function FanProfilePage() {
         <div style={{ fontSize: 48, marginBottom: 20 }}>👤</div>
         <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--ink)", marginBottom: 12 }}>Profile not found</h1>
         <p style={{ fontSize: 15, color: "var(--muted)", marginBottom: 28, lineHeight: 1.65 }}>
-          This supporter&apos;s profile is private or doesn&apos;t exist.
+          This member&apos;s profile is private or doesn&apos;t exist.
         </p>
         <Link href="/" className="btn btn-secondary btn-sm">Go home</Link>
       </div>
@@ -52,7 +52,7 @@ export default function FanProfilePage() {
           {profile.displayName}
         </h1>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 16px", background: "var(--soft-lavender)", borderRadius: "var(--radius-pill)", fontSize: 13, fontWeight: 700, color: "var(--purple)" }}>
-          ⭐ Top Supporter
+          Whisper member
         </div>
         <div className="privacy-notice" style={{ marginTop: 28 }}>
             Activity and creator-only messages remain private.

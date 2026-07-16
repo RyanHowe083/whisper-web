@@ -9,6 +9,9 @@ import { apiClient, ApiError } from "@/lib/api/client";
 import ProfilePeopleDialog from "@/components/profile/ProfilePeopleDialog";
 import { resolveMediaUrl } from "@/lib/media";
 import ReportDialog from "@/components/safety/ReportDialog";
+import SignInPrompt from "@/components/auth/SignInPrompt";
+import { getAuthState } from "@/lib/identity/auth";
+import { getDevIdentity } from "@/lib/identity/dev-identity";
 
 interface CreatorHeaderProps {
   creator: CreatorProfileResponse;
@@ -37,6 +40,8 @@ export default function CreatorHeader({
   const [copied, setCopied] = useState(false);
   const [people, setPeople] = useState<"followers" | "following" | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [signInAction, setSignInAction] = useState<string | null>(null);
+  const signedIn = Boolean(getAuthState().userId || process.env.NODE_ENV === "development" && getDevIdentity().userId);
 
   const copyProfile = async () => {
     await navigator.clipboard.writeText(window.location.href);
@@ -74,6 +79,7 @@ export default function CreatorHeader({
   }, [dmMessage, creatorId]);
 
   const blockProfile = async () => {
+    if (!signedIn) return setSignInAction("block this profile");
     try {
       await apiClient.post(`/api/v1/profiles/${creatorId}/block`, { reason: "Blocked from my Whisper experience" });
       setBlocked(true);
@@ -188,8 +194,8 @@ export default function CreatorHeader({
             )}
             <div className="public-profile-stats"><button type="button" onClick={() => setPeople("followers")} aria-haspopup="dialog"><strong>{creator.followerCount ?? 0}</strong><small>Followers</small></button><button type="button" onClick={() => setPeople("following")} aria-haspopup="dialog"><strong>{creator.followingCount ?? 0}</strong><small>Following</small></button></div>
           </div>
-          {isOwner === true && <div className="profile-owner-actions"><Link href="/creator/profile" className="btn btn-secondary"><Edit3 /> Edit profile</Link><Link href="/creator/posts" className="btn btn-primary"><Plus /> New post</Link><Link href="/creator/live" className="btn btn-secondary"><Radio /> Go live</Link><Link href="/creator/profile" className="profile-icon-action" aria-label="Profile settings"><Settings /></Link></div>}
-          {isOwner === false && <div className="profile-visitor-actions">{blocked ? <span className="profile-blocked-state">Profile blocked</span> : <>{following !== null && <button onClick={onFollow} className={`btn ${following ? "btn-secondary" : "btn-primary"}`} type="button" disabled={followLoading}>{followLoading ? "Updating…" : following ? "Following" : "Follow"}</button>}<button onClick={() => setShowDm((s) => !s)} className="btn btn-secondary" type="button"><MessageCircle /> Message</button><button type="button" className="profile-icon-action" onClick={() => void shareProfile()} aria-label="Share profile"><Share2 /></button><div className="profile-more-wrap"><button type="button" className="profile-icon-action" onClick={() => setShowMore((value) => !value)} aria-expanded={showMore} aria-label="More profile actions"><MoreHorizontal /></button>{showMore && <div className="profile-overflow-menu"><button type="button" onClick={() => void copyProfile()}><Link2 />{copied ? "Link copied" : "Copy profile link"}</button><ReportDialog targetType="PROFILE" targetId={creatorId} targetLabel="profile" triggerClassName="danger" /><button type="button" className="danger" onClick={() => void blockProfile()}>Block profile</button></div>}</div></>}</div>}
+          {isOwner === true && <div className="profile-owner-actions"><Link href="/creator/profile" className="btn btn-secondary"><Edit3 /> Edit profile</Link><Link href="/?compose=1" className="btn btn-primary"><Plus /> New Post</Link>{creator.creatorToolsEnabled ? <Link href="/creator/live" className="btn btn-secondary"><Radio /> Go Live</Link> : <Link href="/onboarding/creator" className="btn btn-secondary">Creator tools</Link>}<Link href="/creator/profile" className="profile-icon-action" aria-label="Profile settings"><Settings /></Link></div>}
+          {isOwner === false && <div className="profile-visitor-actions">{blocked ? <span className="profile-blocked-state">Profile blocked</span> : <>{following !== null && <button onClick={() => signedIn ? onFollow() : setSignInAction("follow this profile")} className={`btn ${following ? "btn-secondary" : "btn-primary"}`} type="button" disabled={followLoading}>{followLoading ? "Updating…" : following ? "Following" : "Follow"}</button>}<button onClick={() => signedIn ? setShowDm((state) => !state) : setSignInAction("send a message")} className="btn btn-secondary" type="button"><MessageCircle /> Message</button><button type="button" className="profile-icon-action" onClick={() => void shareProfile()} aria-label="Share profile"><Share2 /></button><div className="profile-more-wrap"><button type="button" className="profile-icon-action" onClick={() => setShowMore((value) => !value)} aria-expanded={showMore} aria-label="More profile actions"><MoreHorizontal /></button>{showMore && <div className="profile-overflow-menu"><button type="button" onClick={() => void copyProfile()}><Link2 />{copied ? "Link copied" : "Copy profile link"}</button><ReportDialog targetType="PROFILE" targetId={creatorId} targetLabel="profile" triggerClassName="danger" /><button type="button" className="danger" onClick={() => void blockProfile()}>Block profile</button></div>}</div></>}</div>}
         </div>
 
         {showDm && (
@@ -224,6 +230,7 @@ export default function CreatorHeader({
             )}
           </div>
         )}
+        {signInAction && <SignInPrompt action={signInAction} close={() => setSignInAction(null)} />}
       </div>
       {people && <ProfilePeopleDialog profileId={creatorId} kind={people} close={() => setPeople(null)} />}
     </div>

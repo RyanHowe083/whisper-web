@@ -9,8 +9,7 @@ import WhisperReplyCard from "@/components/creator/WhisperReplyCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import ErrorBanner from "@/components/ErrorBanner";
 import TimeDisplay from "@/components/TimeDisplay";
-import MediaRenderer from "@/components/media/MediaRenderer";
-import { getMediaType } from "@/lib/media";
+import PostMediaCarousel from "@/components/media/PostMediaCarousel";
 
 export default function PostThreadPage() {
   const params = useParams<{ postId: string }>();
@@ -65,7 +64,7 @@ export default function PostThreadPage() {
           <p style={{ fontSize: 14, color: "var(--muted)", margin: "0 0 14px", lineHeight: 1.6 }}>
             {post.content.slice(0, 300)}{post.content.length > 300 ? "…" : ""}
           </p>
-          {post.mediaUrl && <MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="creator-post-media" fallbackLabel="Post media unavailable" />}
+          <PostMediaCarousel mediaUrl={post.mediaUrl} mediaUrls={post.mediaUrls} title={post.title} className="creator-post-media" />
           <div style={{ fontSize: 12, color: "var(--faint)" }}>
             <TimeDisplay iso={post.createdAt} />
           </div>

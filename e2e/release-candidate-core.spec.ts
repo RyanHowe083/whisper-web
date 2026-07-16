@@ -22,7 +22,7 @@ async function becomeCreator(page: Page, displayName: string) {
   await page.goto("/onboarding/creator");
   await page.getByPlaceholder("Your public name").fill(displayName);
   await page.getByPlaceholder("One line about you").fill("Release candidate creator");
-  await page.getByRole("button", { name: "Save Profile" }).click();
+  await page.getByRole("button", { name: "Activate Creator Tools" }).click();
   await expect(page).toHaveURL(/\/creator\/profile$/);
 }
 
@@ -34,7 +34,32 @@ async function login(page: Page, email: string, accountPassword = password) {
   await expect(page).toHaveURL(/(?:\?view=home|\/creator\/inbox)$/);
 }
 
-test("register, logout, login, settings, image/video posts, and retryable upload failure", async ({ page }) => {
+test("guest browsing is intentional and restricted actions do not generate 401 responses", async ({ page }) => {
+  const unauthorized: string[] = [];
+  page.on("response", (response) => { if (response.status() === 401) unauthorized.push(response.url()); });
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Your feed starts when you sign in" })).toBeVisible();
+  await page.getByRole("button", { name: "Create", exact: true }).last().click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Sign in to join the conversation" })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.goto("/?view=explore");
+  await expect(page.getByRole("heading", { name: "Explore", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Follow", exact: true }).first().click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Sign in to join the conversation" })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.goto("/?view=inbox");
+  await expect(page.getByRole("heading", { name: "Sign in to see your Replies" })).toBeVisible();
+  await page.goto("/?view=profile");
+  await expect(page.getByRole("heading", { name: "Make Whisper yours" })).toBeVisible();
+  await page.goto("/?view=clips");
+  await expect(page.getByRole("heading", { name: "Clips", exact: true })).toBeVisible();
+  expect(unauthorized).toEqual([]);
+});
+
+test("register, logout, login, settings, carousel posts, direct Clips, and retryable upload failure", async ({ page }) => {
   test.setTimeout(90000);
   const email = uniqueEmail("rc-creator");
   const displayName = `RC Creator ${Date.now()}`;
@@ -60,46 +85,50 @@ test("register, logout, login, settings, image/video posts, and retryable upload
   await expect(page.getByText("Profile settings saved.")).toBeVisible();
   await expect(page.locator(".profile-media-preview .media-fallback").first()).toHaveCount(0);
 
-  let failedOnce = false;
+  let uploadAttempts = 0;
   await page.route("**/api/creator/posts/*/media", async (route) => {
-    if (!failedOnce) {
-      failedOnce = true;
+    uploadAttempts += 1;
+    if (uploadAttempts === 2) {
       await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ code: "UPLOAD_FAILED", message: "Test upload failure" }) });
       return;
     }
     await route.continue();
   });
-  await page.goto("/?compose=1");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Post/ }).click();
   const imagePost = `Image post ${Date.now()}`;
   await page.getByPlaceholder("What’s happening in your world?").fill(imagePost);
-  await page.locator(".upload-zone input").setInputFiles(imageFile);
+  await page.locator(".upload-zone input").setInputFiles([imageFile, imageFile]);
+  await expect(page.locator(".carousel-composer-preview > div")).toHaveCount(2);
   await page.getByRole("button", { name: "Upload & publish" }).click();
   await expect(page.getByText(/Your draft is safe/)).toBeVisible();
   await page.getByRole("button", { name: "Upload & publish" }).click();
   await expect(page.getByText("Post published")).toBeVisible();
+  expect(uploadAttempts).toBe(3);
   await page.unroute("**/api/creator/posts/*/media");
 
-  await page.goto("/?compose=1");
-  const videoPost = `Video post ${Date.now()}`;
-  await page.getByPlaceholder("What’s happening in your world?").fill(videoPost);
-  await page.locator(".upload-zone input").setInputFiles(videoFile);
-  await page.getByRole("button", { name: "Upload & publish" }).click();
-  await expect(page.getByText("Post published")).toBeVisible();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Clip/ }).click();
+  await page.evaluate(() => Object.defineProperty(HTMLMediaElement.prototype, "duration", { configurable: true, get: () => 2 }));
+  await page.locator('.clip-composer input[type="file"]').setInputFiles(videoFile);
+  await expect(page.getByText(/Ready to publish/)).toBeVisible();
+  await page.getByRole("button", { name: "Publish Clip" }).click();
+  await expect(page.getByText("Clip published")).toBeVisible();
 
   const profileResponse = await page.request.get("/api/creator/profile");
   expect(profileResponse.ok()).toBeTruthy();
   const profile = await profileResponse.json() as { id: string };
   const postsResponse = await page.request.get("/api/creator/posts");
-  const posts = await postsResponse.json() as Array<{ id: string; content: string; mediaUrl?: string }>;
+  const posts = await postsResponse.json() as Array<{ id: string; content: string; mediaUrl?: string; mediaUrls?: string[] }>;
   const createdImage = posts.find((post) => post.content === imagePost);
-  const createdVideo = posts.find((post) => post.content === videoPost);
   expect(createdImage?.mediaUrl).toBeTruthy();
-  expect(createdVideo?.mediaUrl).toBeTruthy();
+  expect(createdImage?.mediaUrls).toHaveLength(2);
 
   await page.goto("/?view=profile");
   await page.getByRole("tab", { name: "Media" }).click();
   await expect(page.locator(".profile-media-grid img").first()).toBeVisible();
-  await expect(page.locator(".profile-media-grid video").first()).toBeVisible();
   await page.getByRole("tab", { name: "Clips" }).click();
   await page.getByRole("tab", { name: "Saved" }).click();
   await page.getByRole("tab", { name: "Bookmarks" }).click();
@@ -107,7 +136,8 @@ test("register, logout, login, settings, image/video posts, and retryable upload
 
   await page.goto(`/c/${profile.id}/p/${createdImage!.id}`);
   await expect(page.getByRole("heading", { name: imagePost, exact: true })).toBeVisible();
-  await expect(page.locator(".post-media img")).toBeVisible();
+  await expect(page.locator(".post-media img").first()).toBeVisible();
+  await expect(page.locator(".post-carousel-count")).toHaveText("1/2");
   await expect(page.locator(".post-media .media-fallback")).toHaveCount(0);
 });
 
@@ -184,7 +214,7 @@ test("clips and live routes expose designed fallback and summary states", async 
   await login(page, "maya.chen@whisper.local", seededPassword!);
   await page.goto("/?view=clips");
   await expect(page.getByRole("heading", { name: "Clips", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Fresh clips" })).toBeVisible();
+  await expect(page.locator(".short-video-card").first()).toBeVisible();
   const directoryResponse = await page.request.get("/api/creators/search");
   const directory = await directoryResponse.json() as Array<{ creatorId: string }>;
   let clipOwnerId = "";

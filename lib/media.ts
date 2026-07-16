@@ -52,3 +52,9 @@ export function isRenderableMedia(media?: string | null | MediaDescriptor, fallb
   const value = resolveMediaUrl(descriptor.url ?? descriptor.mediaUrl ?? descriptor.videoUrl);
   return Boolean(value && getMediaType(descriptor, fallback) !== "unknown");
 }
+
+export function postMediaUrls(post: { mediaUrl?: string | null; mediaUrls?: string[] | null }): string[] {
+  const urls = post.mediaUrls?.filter((url) => Boolean(resolveMediaUrl(url))) ?? [];
+  if (urls.length) return [...new Set(urls)];
+  return resolveMediaUrl(post.mediaUrl) ? [post.mediaUrl as string] : [];
+}

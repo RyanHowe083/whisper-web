@@ -7,11 +7,12 @@ import type { ClipResponse, CreatorProfileResponse, PostResponse, ProfileListPag
 import PublicTopEight from "@/components/public/PublicTopEight";
 import Link from "next/link";
 import AvatarDisplay from "@/components/AvatarDisplay";
-import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
+import { ClipPreview } from "@/components/media/MediaRenderer";
 import SharedMediaGrid from "@/components/media/MediaGrid";
 import SavedPostCard from "@/components/profile/SavedPostCard";
 import RepostCard from "@/components/reposts/RepostCard";
-import { getMediaType, isRenderableMedia, resolveMediaUrl } from "@/lib/media";
+import { getMediaType, isRenderableMedia, postMediaUrls, resolveMediaUrl } from "@/lib/media";
+import PostMediaCarousel from "@/components/media/PostMediaCarousel";
 
 type ProfileTab = "posts" | "media" | "clips" | "saved";
 
@@ -36,7 +37,7 @@ export default function WhisperProfileView(props: Props) {
   const { profile } = props;
   const [people, setPeople] = useState<"followers" | "following" | null>(null);
 
-  if (!profile) return <section className="panel unavailable-profile"><Shield /><h2>Creator profile unavailable</h2><p>Sign in again, or create a creator profile before using creator tools.</p><div><Link className="btn btn-primary" href="/login">Sign in</Link><Link className="btn btn-secondary" href="/onboarding/creator">Create creator profile</Link></div></section>;
+  if (!profile) return <section className="panel unavailable-profile"><Shield /><h2>Profile unavailable</h2><p>Your profile could not be loaded. Try signing in again.</p><div><Link className="btn btn-primary" href="/login">Sign in</Link></div></section>;
 
   return <div className="profile-shell">
     <section className="profile-card panel">
@@ -48,10 +49,11 @@ export default function WhisperProfileView(props: Props) {
         {profile?.username && <small>@{profile.username}</small>}
         <p>{profile?.bio ?? "Add a bio to tell people about your work."}</p>
         <div className="profile-stats"><button type="button" onClick={() => setPeople("followers")} aria-haspopup="dialog"><strong>{formatCount(profile?.followerCount ?? 0)}</strong><span>Followers</span></button><button type="button" onClick={() => setPeople("following")} aria-haspopup="dialog"><strong>{formatCount(profile?.followingCount ?? 0)}</strong><span>Following</span></button></div>
-        <div className="profile-ctas"><button className="gradient-cta" onClick={props.newPost} type="button"><Plus />New post</button><button className="secondary-cta" onClick={props.goLive} type="button"><Radio />Go Live</button></div>
+        <div className="profile-ctas"><button className="gradient-cta" onClick={props.newPost} type="button"><Plus />New Post</button>{profile.creatorToolsEnabled ? <button className="secondary-cta" onClick={props.goLive} type="button"><Radio />Go Live</button> : <Link className="secondary-cta" href="/onboarding/creator"><Sparkles />Creator tools</Link>}</div>
       </div>
     </section>
-    {profile && <PublicTopEight creatorId={profile.id} isOwner />}
+    {!profile.creatorToolsEnabled && <section className="panel creator-onboarding-card"><Sparkles /><div><span className="eyebrow">Creator tools</span><h2>Ready to create more?</h2><p>Set up creator tools to host Live, manage Replies, publish Public Answers, and build your Top 8.</p></div><Link className="gradient-cta" href="/onboarding/creator">Get started</Link></section>}
+    {profile.creatorToolsEnabled && <PublicTopEight creatorId={profile.id} isOwner />}
     <div className="profile-tabs" role="tablist">{(["posts", "media", "clips", "saved"] as ProfileTab[]).map((tab) => <button key={tab} role="tab" aria-selected={props.tab === tab} className={props.tab === tab ? "active" : ""} onClick={() => props.setTab(tab)} type="button">{{ posts: "Posts & Public Answers", media: "Media", clips: "Clips", saved: "Saved" }[tab]}</button>)}</div>
     {props.tab === "posts" && <PostList posts={props.posts} reposts={props.reposts} profile={profile} openLightbox={props.openLightbox} emptyAction={props.newPost} />}
     {props.tab === "media" && <MediaGrid posts={props.posts} openLightbox={props.openLightbox} />}
@@ -121,7 +123,7 @@ function PeopleDialog({ profileId, kind, close, openCreator, toggleFollow, notif
     setPage((current) => current ? { ...current, items: current.items.map((item) => item.id === person.id ? { ...item, followedByViewer: !item.followedByViewer } : item) } : current);
     notify(person.followedByViewer ? "Unfollowed" : "Following");
   };
-  return <Dialog title={kind === "followers" ? "Followers" : "Following"} close={close}><label className="people-dialog-search"><Search /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${kind}`} /></label><div className="people-dialog-list" aria-live="polite">{loading ? Array.from({ length: 4 }, (_, index) => <div className="people-skeleton" key={index} />) : error ? <Empty icon={<Shield />} title="Could not load people" body={error} action="Retry" onAction={() => setReload((value) => value + 1)} /> : page?.items.length ? <>{page.items.map((person) => <div className="people-row" key={person.id}><button type="button" onClick={() => { close(); openCreator(person.id); }}><Avatar name={person.displayName} /><span><strong>{person.displayName}{person.verified && <Check />}</strong><small>@{person.username}{person.mutualFollow ? " · Mutual" : ""}</small></span></button><button type="button" className={person.followedByViewer ? "following" : "gradient-cta"} onClick={() => void changeFollow(person)}>{person.followedByViewer ? "Following" : "Follow"}</button></div>)}{page.nextCursor && <button className="secondary-cta people-load-more" type="button" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load more"}</button>}</> : <Empty icon={<Users />} title={`No ${kind}`} body={query ? "Try another search." : `No ${kind} to show yet.`} />}</div></Dialog>;
+  return <Dialog title={kind === "followers" ? "Followers" : "Following"} close={close}><label className="people-dialog-search"><Search /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${kind}`} /></label><div className="people-dialog-list" aria-live="polite">{loading ? Array.from({ length: 4 }, (_, index) => <div className="people-skeleton" key={index} />) : error ? <Empty icon={<Shield />} title="Could not load people" body={error} action="Retry" onAction={() => setReload((value) => value + 1)} /> : page?.items.length ? <>{page.items.map((person) => <div className="people-row" key={person.id}><button type="button" onClick={() => { close(); openCreator(person.id); }}><Avatar name={person.displayName} /><span><strong>{person.displayName}{person.verified && <Check />}</strong><small>@{person.username}{person.mutualFollow ? " · Friend" : ""}</small></span></button><button type="button" className={person.followedByViewer ? "following" : "gradient-cta"} onClick={() => void changeFollow(person)}>{person.followedByViewer ? "Following" : "Follow"}</button></div>)}{page.nextCursor && <button className="secondary-cta people-load-more" type="button" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load more"}</button>}</> : <Empty icon={<Users />} title={`No ${kind}`} body={query ? "Try another search." : `No ${kind} to show yet.`} />}</div></Dialog>;
 }
 
 function SavedContent({ openLightbox }: { openLightbox: (url: string, title?: string) => void }) {
@@ -192,13 +194,13 @@ function PostList({ posts, reposts, profile, openLightbox, emptyAction }: { post
   ].sort((left, right) => new Date(right.date).getTime() - new Date(left.date).getTime());
   if (!entries.length) return <div className="profile-posts"><Empty icon={<Plus />} title="No posts yet" body="Create or repost something to share it here." action="Create post" onAction={emptyAction} /></div>;
   return <div className="profile-posts">{entries.map((entry) => entry.kind === "repost"
-    ? <RepostCard key={`repost-${entry.repost.id}`} repost={entry.repost} reposter={{ id: profile?.id ?? "", displayName: profile?.displayName ?? "Creator", avatarUrl: profile?.avatarUrl }} openLightbox={openLightbox} />
-    : <article className="mini-post panel" key={entry.post.id}><div><Avatar name={profile?.displayName} /><span><strong>{profile?.displayName ?? "Creator"}</strong><small>Public post · {new Date(entry.post.publishedAt ?? entry.post.createdAt).toLocaleDateString()}</small></span></div><p>{entry.post.content}</p>{entry.post.mediaUrl && <MediaRenderer className="mini-media" src={entry.post.mediaUrl} type={getMediaType(entry.post.mediaUrl)} alt={entry.post.title} onClick={getMediaType(entry.post.mediaUrl) === "image" ? () => openLightbox(entry.post.mediaUrl!, entry.post.title) : undefined} fallbackLabel="Post media unavailable" />}</article>)}</div>;
+    ? <RepostCard key={`repost-${entry.repost.id}`} repost={entry.repost} reposter={{ id: profile?.id ?? "", displayName: profile?.displayName ?? "Member", avatarUrl: profile?.avatarUrl }} openLightbox={openLightbox} />
+    : <article className="mini-post panel" key={entry.post.id}><div><Avatar name={profile?.displayName} /><span><strong>{profile?.displayName ?? "Member"}</strong><small>Public post · {new Date(entry.post.publishedAt ?? entry.post.createdAt).toLocaleDateString()}</small></span></div>{entry.post.content && <p>{entry.post.content}</p>}<PostMediaCarousel className="mini-media" mediaUrl={entry.post.mediaUrl} mediaUrls={entry.post.mediaUrls} title={entry.post.title} onOpen={(url) => openLightbox(url, entry.post.title)} /></article>)}</div>;
 }
 
 function MediaGrid({ posts, openLightbox }: { posts: PostResponse[]; openLightbox: (url: string, title?: string) => void }) {
-  const media = posts.filter((post) => isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl)));
-  return media.length ? <SharedMediaGrid className="profile-media-grid" items={media.map((post) => ({ id: post.id, url: post.mediaUrl, title: post.title }))} onOpen={(item) => { if (item.url && getMediaType(item.url) === "image") openLightbox(item.url, item.title); }} /> : <Empty icon={<ImageIcon />} title="No media yet" body="Photos and videos from published posts appear here." />;
+  const media = posts.flatMap((post) => postMediaUrls(post).map((url, index) => ({ id: `${post.id}-${index}`, url, title: post.title }))).filter((item) => isRenderableMedia(item.url, getMediaType(item.url)));
+  return media.length ? <SharedMediaGrid className="profile-media-grid" items={media} onOpen={(item) => { if (item.url) openLightbox(item.url, item.title); }} /> : <Empty icon={<ImageIcon />} title="No media yet" body="Photos from published posts appear here." />;
 }
 
 function ClipsGrid({ clips, openLightbox }: { clips: ClipResponse[]; openLightbox: (url: string, title?: string) => void }) {

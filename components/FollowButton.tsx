@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { apiClient, ApiError } from "@/lib/api/client";
+import { getAuthState } from "@/lib/identity/auth";
+import { getDevIdentity } from "@/lib/identity/dev-identity";
+import SignInPrompt from "@/components/auth/SignInPrompt";
 
 interface FollowButtonProps {
   creatorId: string;
@@ -13,10 +16,15 @@ interface FollowButtonProps {
 export default function FollowButton({ creatorId, initialFollowing, compact, onFollowChange }: FollowButtonProps) {
   const [following, setFollowing] = useState<boolean>(initialFollowing === true);
   const [loading, setLoading] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(false);
 
   const handleToggle = async (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
+    if (!getAuthState().userId && !(process.env.NODE_ENV === "development" && getDevIdentity().userId)) {
+      setSignInOpen(true);
+      return;
+    }
     if (loading) return;
     setLoading(true);
     try {
@@ -39,7 +47,7 @@ export default function FollowButton({ creatorId, initialFollowing, compact, onF
   };
 
   if (compact) {
-    return (
+    return <>
       <button
         onClick={handleToggle}
         disabled={loading}
@@ -58,10 +66,11 @@ export default function FollowButton({ creatorId, initialFollowing, compact, onF
       >
         {loading ? "…" : following ? "Following" : "Follow"}
       </button>
-    );
+      {signInOpen && <SignInPrompt action="follow this profile" close={() => setSignInOpen(false)} />}
+    </>;
   }
 
-  return (
+  return <>
     <button
       onClick={handleToggle}
       disabled={loading}
@@ -70,5 +79,6 @@ export default function FollowButton({ creatorId, initialFollowing, compact, onF
     >
       {loading ? "…" : following ? "✓ Following" : "+ Follow"}
     </button>
-  );
+    {signInOpen && <SignInPrompt action="follow this profile" close={() => setSignInOpen(false)} />}
+  </>;
 }

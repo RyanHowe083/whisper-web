@@ -120,7 +120,7 @@ function SearchContent() {
           Find people
         </h1>
         <p style={{ fontSize: 16, color: "var(--slate)", margin: 0 }}>
-          Search for creators and follow their journey.
+          Search for people, profiles, and creative interests.
         </p>
       </div>
 
@@ -164,7 +164,7 @@ function SearchContent() {
         <div style={{ textAlign: "center" as const, padding: "48px 24px" }}>
           <Icon name="search" width={36} height={36} style={{ color: "var(--faint)", marginBottom: 12 }} />
           <p style={{ fontSize: 15, color: "var(--muted)", margin: 0 }}>
-            {query ? "No creators found. Try a different name or topic." : "Search by name, topic, or creative focus."}
+            {query ? "No people found. Try a different name or topic." : "Search by name, topic, or creative focus."}
           </p>
         </div>
       )}

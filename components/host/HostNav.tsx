@@ -1,11 +1,11 @@
 "use client";
 
-import { Clapperboard, History, LayoutDashboard } from "lucide-react";
+import { Clapperboard, History, LayoutGrid } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const items = [
-  { href: "/host", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/host", label: "Overview", icon: LayoutGrid },
   { href: "/host/clips", label: "My Clips", icon: Clapperboard },
   { href: "/host/streams", label: "Stream history", icon: History },
 ];

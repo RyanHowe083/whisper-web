@@ -1,9 +1,8 @@
 import { ArrowUpRight, Check } from "lucide-react";
 import Link from "next/link";
 import AvatarDisplay from "@/components/AvatarDisplay";
-import MediaRenderer from "@/components/media/MediaRenderer";
+import PostMediaCarousel from "@/components/media/PostMediaCarousel";
 import RepostAttribution from "@/components/reposts/RepostAttribution";
-import { getMediaType } from "@/lib/media";
 import type { RepostResponse } from "@/lib/types/api";
 
 interface Props {
@@ -19,7 +18,6 @@ interface Props {
 export default function RepostCard({ repost, reposter, openLightbox }: Props) {
   const post = repost.originalPost;
   const creator = repost.originalCreator;
-  const mediaType = getMediaType(post.mediaUrl);
 
   return <article className="repost-card panel">
     <RepostAttribution creatorId={reposter.id} displayName={reposter.displayName} avatarUrl={reposter.avatarUrl} repostedAt={repost.repostedAt} />
@@ -38,14 +36,7 @@ export default function RepostCard({ repost, reposter, openLightbox }: Props) {
         <h2>{post.title}</h2>
         <p>{post.content}</p>
       </div>
-      {post.mediaUrl && <MediaRenderer
-        className={`${mediaType === "video" || mediaType === "clip" ? "hero-video" : "hero-photo"} repost-media`}
-        src={post.mediaUrl}
-        type={mediaType}
-        alt={post.title}
-        onClick={mediaType === "image" && openLightbox ? () => openLightbox(post.mediaUrl!, post.title) : undefined}
-        fallbackLabel="Original post media unavailable"
-      />}
+      <PostMediaCarousel className="hero-photo repost-media" mediaUrl={post.mediaUrl} mediaUrls={post.mediaUrls} title={post.title} onOpen={openLightbox ? (url) => openLightbox(url, post.title) : undefined} />
       <footer className="repost-footer">
         <span>Shared from {creator.displayName}</span>
         <Link href={`/c/${encodeURIComponent(creator.id)}/p/${encodeURIComponent(post.id)}`}>View original post <ArrowUpRight /></Link>

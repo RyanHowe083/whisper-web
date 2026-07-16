@@ -12,9 +12,11 @@ import EmptyState from "@/components/EmptyState";
 import TimeDisplay from "@/components/TimeDisplay";
 import PublicTopEight from "@/components/public/PublicTopEight";
 import MediaRenderer, { ClipPreview } from "@/components/media/MediaRenderer";
-import { getMediaType, isRenderableMedia } from "@/lib/media";
+import { getMediaType, isRenderableMedia, postMediaUrls } from "@/lib/media";
 import RepostCard from "@/components/reposts/RepostCard";
 import ReportDialog from "@/components/safety/ReportDialog";
+import { getAuthState } from "@/lib/identity/auth";
+import { getDevIdentity } from "@/lib/identity/dev-identity";
 
 type FeedEntry =
   | { kind: "post"; date: string; post: PostResponse }
@@ -50,6 +52,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
   const [followLoading, setFollowLoading] = useState(false);
   const [isOwner, setIsOwner] = useState<boolean | null>(null);
   const [actionError, setActionError] = useState("");
+  const signedIn = Boolean(getAuthState().userId || process.env.NODE_ENV === "development" && getDevIdentity().userId);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -63,7 +66,8 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
       setCreator(creatorData);
       setPosts(postsData);
       setReposts(repostsData);
-      apiClient.get<CreatorProfileResponse>("/api/creator/profile").then((ownProfile) => setIsOwner(ownProfile.id === creatorId)).catch(() => setIsOwner(false));
+      if (signedIn) apiClient.get<CreatorProfileResponse>("/api/creator/profile").then((ownProfile) => setIsOwner(ownProfile.id === creatorId)).catch(() => setIsOwner(false));
+      else setIsOwner(false);
       apiClient.get<ClipResponse[]>(`/api/creators/${encodeURIComponent(creatorId)}/clips`).then(setClips).catch(() => setClips([]));
       try {
         const live = await apiClient.get<LiveSessionResponse[]>("/api/live/active");
@@ -83,18 +87,22 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
     } finally {
       setLoading(false);
     }
-  }, [creatorId]);
+  }, [creatorId, signedIn]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
   useEffect(() => {
     if (!showFollow) return;
+    if (!signedIn) {
+      setFollowing(false);
+      return;
+    }
     apiClient.get<{ following: boolean; userId: string; creatorId: string; followedAt: string | null }>(`/api/fan/creators/${encodeURIComponent(creatorId)}/follow`)
       .then((r) => setFollowing(r.following))
       .catch((err) => {
         if (err instanceof ApiError && err.status === 404) setFollowing(false);
       });
-  }, [creatorId, showFollow]);
+  }, [creatorId, showFollow, signedIn]);
 
   const handleFollow = async () => {
     if (followLoading) return;
@@ -140,7 +148,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
       {error && <div style={{ marginBottom: 20 }}><ErrorBanner message={error} onRetry={fetchData} /></div>}
       <CreatorHeader creator={creator} creatorId={creatorId} firstPostId={firstPostId} isOwner={isOwner} following={showFollow ? following : null} followLoading={followLoading} onFollow={handleFollow} />
       {actionError && <div className="profile-action-error" role="alert">{actionError}</div>}
-      <PublicTopEight creatorId={creatorId} isOwner={isOwner} />
+      {creator.creatorToolsEnabled && <PublicTopEight creatorId={creatorId} isOwner={isOwner} />}
 
       {liveSession && (
         <Link href={`/live/${encodeURIComponent(liveSession.id)}`} style={{ textDecoration: "none", display: "block", marginBottom: 24 }}>
@@ -163,7 +171,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
       </div>
 
       {tab === "feed" && feed.length === 0 && <EmptyState message="No posts yet." sub="Check back soon." />}
-      {tab === "media" && posts.filter((post) => isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl))).length === 0 && <EmptyState message="No media yet." sub="Published images and videos will appear here." />}
+      {tab === "media" && posts.flatMap(postMediaUrls).length === 0 && <EmptyState message="No media yet." sub="Published photos will appear here." />}
       {tab === "clips" && clips.length === 0 && <EmptyState message="No clips yet." sub="Approved clips will appear here." />}
 
       {tab === "feed" && <div style={{ display: "flex", flexDirection: "column" as const, gap: 14 }}>
@@ -207,7 +215,7 @@ export default function CreatorProfileContent({ creatorId, showFollow = true }: 
           );
         })}
       </div>}
-      {tab === "media" && <div className="public-media-grid">{posts.filter((post) => isRenderableMedia(post.mediaUrl, getMediaType(post.mediaUrl))).map((post) => <article key={post.id} className="card"><MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="public-profile-media" /><div className="media-card-title">{post.title}</div></article>)}</div>}
+      {tab === "media" && <div className="public-media-grid">{posts.flatMap((post) => postMediaUrls(post).map((url, index) => ({ post, url, index }))).filter((item) => isRenderableMedia(item.url, getMediaType(item.url))).map(({ post, url, index }) => <article key={`${post.id}-${index}`} className="card"><MediaRenderer src={url} type="image" alt={`${post.title}, image ${index + 1}`} className="public-profile-media" /><div className="media-card-title">{post.title}</div></article>)}</div>}
       {tab === "clips" && <div className="public-clips-grid">{clips.map((clip) => <article key={clip.id} className="card clip-report-card"><Link href={`/clips/${clip.id}`}><ClipPreview videoUrl={clip.videoUrl} thumbnailUrl={clip.thumbnailUrl} title={clip.title} durationSeconds={clip.durationSeconds} /><div className="media-card-title">{clip.title}</div></Link>{isOwner ? <button type="button" className="safety-report-inline" onClick={() => void removeClip(clip.id)}>Remove from profile</button> : <ReportDialog targetType="CLIP" targetId={clip.id} targetLabel="clip" triggerClassName="safety-report-inline" />}</article>)}</div>}
     </main>
   );

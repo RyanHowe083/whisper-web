@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conversationDisclosure, requiredReplyVisibility } from "./conversation";
+import { conversationDisclosure, conversationModeOptions, postAudienceOptions, requiredReplyVisibility } from "./conversation";
 
 describe("conversation privacy", () => {
   it("defaults public modes to public replies", () => {
@@ -18,5 +18,12 @@ describe("conversation privacy", () => {
 
   it("uses the persisted post audience in disclosure text", () => {
     expect(conversationDisclosure("PUBLIC", "Maya", "FOLLOWERS").whoCanSee).toBe("Current followers");
+    expect(conversationDisclosure("FRIENDS_ONLY", "Maya", "FRIENDS").whoCanSee).toContain("Friends");
+  });
+
+  it("offers familiar follow-based choices without deferred entitlements", () => {
+    expect(conversationModeOptions.map((option) => option.label)).toContain("Friends");
+    expect(postAudienceOptions.map((option) => option.label)).toEqual(["Everyone", "Followers", "Friends", "Top 8"]);
+    expect(conversationModeOptions.map((option) => option.value)).not.toContain("SUPPORTERS_ONLY");
   });
 });

@@ -5,6 +5,9 @@ import { createPortal } from "react-dom";
 import { Check, Flag, X } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/api/client";
 import type { ContentReportReceiptResponse, ModerationTargetType, ReportReason } from "@/lib/types/api";
+import { getAuthState } from "@/lib/identity/auth";
+import { getDevIdentity } from "@/lib/identity/dev-identity";
+import SignInPrompt from "@/components/auth/SignInPrompt";
 
 const reasons: Array<{ value: ReportReason; label: string }> = [
   { value: "SPAM", label: "Spam or scam" },
@@ -38,6 +41,7 @@ export default function ReportDialog({ targetType, targetId, targetLabel, trigge
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [received, setReceived] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -80,7 +84,8 @@ export default function ReportDialog({ targetType, targetId, targetLabel, trigge
   };
 
   return <>
-    <button type="button" className={triggerClassName} onClick={() => setOpen(true)} aria-haspopup="dialog"><Flag />{triggerLabel}</button>
+    <button type="button" className={triggerClassName} onClick={() => Boolean(getAuthState().userId || process.env.NODE_ENV === "development" && getDevIdentity().userId) ? setOpen(true) : setSignInOpen(true)} aria-haspopup="dialog"><Flag />{triggerLabel}</button>
+    {signInOpen && <SignInPrompt action={`report this ${targetLabel}`} close={() => setSignInOpen(false)} />}
     {open && createPortal(<div className="safety-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) close(); }}>
       <div className="safety-modal" role="dialog" aria-modal="true" aria-labelledby={`report-${targetId}-title`} tabIndex={-1} ref={dialogRef}>
         <header><div><span className="eyebrow"><Flag /> Safety</span><h2 id={`report-${targetId}-title`}>Report {targetLabel}</h2></div><button type="button" className="icon-button" onClick={close} aria-label="Close report dialog"><X /></button></header>

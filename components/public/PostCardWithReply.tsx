@@ -8,10 +8,10 @@ import { getDevIdentity } from "@/lib/identity/dev-identity";
 import { getAuthState } from "@/lib/identity/auth";
 import type { ConversationMode, PostResponse, ReplyResponse } from "@/lib/types/api";
 import TimeDisplay from "@/components/TimeDisplay";
-import MediaRenderer from "@/components/media/MediaRenderer";
-import { getMediaType } from "@/lib/media";
+import PostMediaCarousel from "@/components/media/PostMediaCarousel";
 import ReplyMediaAttachments from "@/components/media/ReplyMediaAttachments";
 import ReportDialog from "@/components/safety/ReportDialog";
+import SignInPrompt from "@/components/auth/SignInPrompt";
 
 function ReplyThread({ postId, refreshKey, isOwner }: { postId: string; refreshKey: number; isOwner: boolean }) {
   const [replies, setReplies] = useState<ReplyResponse[] | null>(null);
@@ -71,6 +71,7 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
   const [refreshKey, setRefreshKey] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [owner, setOwner] = useState(isOwner);
+  const [signInOpen, setSignInOpen] = useState(false);
   const identity = getDevIdentity();
   const auth = getAuthState();
   const isLoggedIn = !!(auth.userId || identity.userId);
@@ -81,9 +82,9 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
   const repliesOpen = whispersEnabled && mode !== "DISABLED";
 
   useEffect(() => {
-    if (isOwner) return;
+    if (isOwner || !isLoggedIn) return;
     apiClient.get<{ id: string }>("/api/creator/profile").then((profile) => setOwner(profile.id === creatorId)).catch(() => setOwner(false));
-  }, [creatorId, isOwner]);
+  }, [creatorId, isLoggedIn, isOwner]);
 
   const handleSubmit = useCallback(async (event: React.FormEvent) => {
     event.preventDefault();
@@ -119,8 +120,8 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
         <h3>{post.title}</h3>
         <div><TimeDisplay iso={post.publishedAt ?? post.createdAt} /><ReportDialog targetType="POST" targetId={post.id} targetLabel="post" triggerClassName="safety-report-inline" /></div>
       </header>
-      {post.mediaUrl && <div className="post-media"><MediaRenderer src={post.mediaUrl} type={getMediaType(post.mediaUrl)} alt={post.title} className="public-profile-media" fallbackLabel="Post media unavailable" /></div>}
-      <div className="post-copy">{isLong && !expanded ? `${post.content.slice(0, previewLength)}…` : post.content}</div>
+      <div className="post-media"><PostMediaCarousel mediaUrl={post.mediaUrl} mediaUrls={post.mediaUrls} title={post.title} className="public-profile-media" /></div>
+      {post.content && <div className="post-copy">{isLong && !expanded ? `${post.content.slice(0, previewLength)}…` : post.content}</div>}
       {isLong && <button type="button" className="text-button" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : "Read more"}</button>}
       {!privateMode && mode !== "DISABLED" && <ReplyThread postId={post.id} refreshKey={refreshKey} isOwner={owner} />}
     </div>
@@ -147,6 +148,8 @@ export default function PostCardWithReply({ post, creatorId, creatorName, whispe
         <button type="submit" disabled={submitting || !message.trim()} className="btn btn-primary">{submitting ? "Submitting…" : "Submit reply"}</button>
       </form>}
     </div>}
+    {repliesOpen && !isLoggedIn && <button className="btn btn-secondary guest-reply-cta" type="button" onClick={() => setSignInOpen(true)}>Sign in to reply</button>}
+    {signInOpen && <SignInPrompt action="reply" close={() => setSignInOpen(false)} />}
 
     {repliesOpen && !isLoggedIn && <div className="reply-closed">Sign in to reply to {creatorName}.</div>}
     {!repliesOpen && <div className="reply-closed">Replies are currently closed. Existing replies keep their original visibility.</div>}
