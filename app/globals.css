@@ -53,6 +53,7 @@
 * { box-sizing: border-box; }
 html { color-scheme: dark; background: var(--bg); }
 body { margin: 0; background: radial-gradient(circle at 50% -20%, rgba(130, 76, 208, 0.08), transparent 28%), var(--bg); color: var(--text); font-family: Arial, Helvetica, sans-serif; min-width: 320px; }
+.staging-banner { position: sticky; top: 0; z-index: 10000; padding: 7px 16px; background: #6b3d00; color: #fff4d6; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .03em; }
 button, input, textarea, select { font: inherit; }
 button { color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }

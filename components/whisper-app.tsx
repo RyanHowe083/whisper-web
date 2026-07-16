@@ -722,7 +722,7 @@ function PostCard({ post, creatorName, creatorAvatarUrl, onMedia, onThread, noti
   };
 
   return (
-    <article className="post-card">
+    <article className="post-card" data-post-id={post.id}>
       <header className="post-author">
         <button type="button" className="author-button" onClick={() => window.location.assign(`/c/${post.creatorId}`)}><span className="avatar-ring"><AvatarDisplay name={creatorName} avatarUrl={creatorAvatarUrl} size={54} borderRadius="50%" /></span><span><strong>{creatorName} <Check /></strong><small>{new Date(post.publishedAt ?? post.createdAt).toLocaleDateString()} · <Globe2 /></small></span></button>
         <div className="post-menu-wrap">

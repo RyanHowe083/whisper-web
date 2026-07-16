@@ -13,7 +13,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "dead-code": "knip"
+    "dead-code": "knip",
+    "security:secrets": "gitleaks detect --source ../whisper-core --no-banner --redact && gitleaks detect --source . --no-banner --redact",
+    "security:deps": "npm audit --audit-level=high && mvn -f ../whisper-core/pom.xml org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom -DoutputFormat=json && osv-scanner -L ../whisper-core/target/bom.json",
+    "security:static": "semgrep scan --config auto app components lib ../whisper-core/src",
+    "security:zap": "zap-baseline.py -t %STAGING_URL% -r zap-baseline-report.html"
   },
   "dependencies": {
     "@stomp/stompjs": "^7.3.0",

@@ -10,7 +10,7 @@ test("new creator session can enter the live studio", async ({ page }) => {
 
   await page.goto("/onboarding/creator");
   await page.getByPlaceholder("Your public name").fill("New Live Creator");
-  await page.getByRole("button", { name: "Save Profile" }).click();
+  await page.getByRole("button", { name: "Activate Creator Tools" }).click();
   await expect(page).toHaveURL(/\/creator\/profile$/);
 
   await page.goto("/creator/live");

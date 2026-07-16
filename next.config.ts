@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8080";
 const isDevelopment = process.env.NODE_ENV === "development";
+const isStaging = process.env.DEPLOYMENT_ENV === "staging" || process.env.NEXT_PUBLIC_DEPLOYMENT_ENV === "staging";
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -34,6 +35,7 @@ const nextConfig: NextConfig = {
         { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" },
         { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+        ...(isStaging ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
       ],
     }];
   },
@@ -46,10 +48,6 @@ const nextConfig: NextConfig = {
       {
         source: "/api/:path*",
         destination: `${BACKEND_URL}/api/:path*`,
-      },
-      {
-        source: "/uploads/:path*",
-        destination: `${BACKEND_URL}/uploads/:path*`,
       },
     ];
   },

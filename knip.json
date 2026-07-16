@@ -1,0 +1,4 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignoreBinaries": ["gitleaks", "mvn", "osv-scanner", "semgrep", "zap-baseline.py"]
+}

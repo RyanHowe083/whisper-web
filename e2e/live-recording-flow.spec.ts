@@ -34,13 +34,14 @@ test("creator records, publishes, replays, and clips a real live stream", async 
   await page.getByRole("link", { name: "Open clips" }).click();
   await expect(page).toHaveURL(/\/clips\?source=live/);
 
-  await page.getByRole("button", { name: "New clip" }).click();
+  await page.getByRole("button", { name: "Replay Clip" }).click();
   await page.getByLabel("Title").fill("Verified live moment");
   await page.getByLabel("Start in seconds").fill("0");
   await page.getByLabel("End in seconds").fill("1");
   await page.getByRole("button", { name: "Create clip" }).click();
-  await expect(page.getByRole("heading", { name: "Verified live moment" })).toBeVisible();
-  await page.getByRole("heading", { name: "Verified live moment" }).click();
+  const createdClip = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Verified live moment" }) });
+  await expect(createdClip).toBeVisible();
+  await createdClip.getByRole("link").click();
   await expect(page).toHaveURL(/\/clips\/.+/);
   await expect(page.locator("video")).toHaveAttribute("src", /\/api\/live\/.+\/recording#t=0,1/);
 });

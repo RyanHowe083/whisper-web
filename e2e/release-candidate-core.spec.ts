@@ -4,7 +4,7 @@ import path from "node:path";
 const password = "WhisperDev123!";
 const seededPassword = process.env.DEV_TEST_ACCOUNT_PASSWORD;
 const imageFile = path.resolve("public/assets/afterglow-thumbnails.png");
-const videoFile = path.resolve("../whisper-core/src/main/resources/dev-media/quiet-live-replay.webm");
+const videoFile = path.resolve("../whisper-core/src/test/resources/media/valid-vp8.webm");
 
 function uniqueEmail(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`;
@@ -156,33 +156,40 @@ test("feed scopes, profile dialogs, interactions, share, and duplicate reporting
   await page.getByRole("tab", { name: "Following" }).click();
   await expect(page.getByText("You follow this creator").first()).toBeVisible();
 
-  const like = page.getByRole("button", { name: /^(Like|Unlike)$/ }).first();
+  const initialPost = page.locator("article.post-card").first();
+  const postId = await initialPost.getAttribute("data-post-id");
+  expect(postId).toBeTruthy();
+  const targetPost = page.locator(`article.post-card[data-post-id="${postId}"]`);
+  const like = targetPost.getByRole("button", { name: /^(Like|Unlike)$/ });
   const initialLike = await like.getAttribute("aria-label");
   await like.click();
   const toggledLike = initialLike === "Like" ? "Unlike" : "Like";
-  await expect(page.getByRole("button", { name: toggledLike }).first()).toBeVisible();
+  await expect(targetPost.getByRole("button", { name: toggledLike })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button", { name: toggledLike }).first()).toBeVisible();
-  await page.getByRole("button", { name: toggledLike }).first().click();
+  await page.getByRole("tab", { name: "Following" }).click();
+  await expect(targetPost.getByRole("button", { name: toggledLike })).toBeVisible();
+  await targetPost.getByRole("button", { name: toggledLike }).click();
 
-  const bookmark = page.getByRole("button", { name: /^(Bookmark|Remove Bookmark)$/ }).first();
+  const bookmark = targetPost.getByRole("button", { name: /^(Bookmark|Remove Bookmark)$/ });
   const initialBookmark = await bookmark.getAttribute("aria-label");
   await bookmark.click();
   const bookmarkAfter = initialBookmark === "Bookmark" ? "Remove Bookmark" : "Bookmark";
   await page.reload();
-  await expect(page.getByRole("button", { name: bookmarkAfter }).first()).toBeVisible();
-  await page.getByRole("button", { name: bookmarkAfter }).first().click();
+  await page.getByRole("tab", { name: "Following" }).click();
+  await expect(targetPost.getByRole("button", { name: bookmarkAfter })).toBeVisible();
+  await targetPost.getByRole("button", { name: bookmarkAfter }).click();
 
-  const repost = page.getByRole("button", { name: /^(Repost|Undo Repost)$/ }).first();
+  const repost = targetPost.getByRole("button", { name: /^(Repost|Undo Repost)$/ });
   const initialRepost = await repost.getAttribute("aria-label");
   await repost.click();
   const repostAfter = initialRepost === "Repost" ? "Undo Repost" : "Repost";
   await page.reload();
-  await expect(page.getByRole("button", { name: repostAfter }).first()).toBeVisible();
-  await page.getByRole("button", { name: repostAfter }).first().click();
+  await page.getByRole("tab", { name: "Following" }).click();
+  await expect(targetPost.getByRole("button", { name: repostAfter })).toBeVisible();
+  await targetPost.getByRole("button", { name: repostAfter }).click();
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://localhost:3000" });
   await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined, configurable: true }));
-  await page.getByRole("button", { name: "Share", exact: true }).first().click();
+  await targetPost.getByRole("button", { name: "Share", exact: true }).click();
   await expect(page.getByText("Post link copied")).toBeVisible();
 
   const reportablePost = page.locator("article.post-card").filter({ hasNot: page.getByText("Maya Chen", { exact: true }) }).first();

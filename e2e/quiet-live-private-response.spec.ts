@@ -10,7 +10,7 @@ test("creator privately responds to an identifiable Quiet Live question", async 
   await expect(page).toHaveURL(/\?view=home$/);
   await page.goto("/onboarding/creator");
   await page.getByPlaceholder("Your public name").fill("Quiet Live Creator");
-  await page.getByRole("button", { name: "Save Profile" }).click();
+  await page.getByRole("button", { name: "Activate Creator Tools" }).click();
   await expect(page).toHaveURL(/\/creator\/profile$/);
   await page.goto("/creator/live");
   await page.getByLabel("Stream title").fill("Private response verification");
